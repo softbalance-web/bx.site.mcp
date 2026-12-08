@@ -13,14 +13,22 @@ ENV = "SB_RA_TOKEN_SBARENDA"
 class Run:
     def __init__(self, answers=None):
         self.calls = []
+        self.inputs = []
         self.answers = answers or {}
 
     def __call__(self, args, **kwargs):
+
         self.calls.append(args)
+        self.inputs.append(kwargs.get("input"))
         for prefix, (code, out) in self.answers.items():
             if " ".join(args).startswith(prefix):
                 return subprocess.CompletedProcess(args, code, out, "boom" if code else "")
         return subprocess.CompletedProcess(args, 0, "", "")
+
+
+@pytest.fixture(autouse=True)
+def claude_on_path(monkeypatch):
+    monkeypatch.setattr(claude.shutil, "which", lambda name: "claude")
 
 
 @pytest.fixture
@@ -47,12 +55,36 @@ def test_list_sites_no_file(tmp_path):
     assert claude.list_sites(tmp_path) == {}
 
 
-def test_add_site(tmp_path, run):
+def test_add_site(tmp_path, run, monkeypatch):
+    monkeypatch.setattr(claude, "WINDOWS", False)
     claude.add_site(tmp_path, "sbarenda", URL, ENV)
     assert len(run.calls) == 1
-    args = run.calls[0]
-    assert args[:6] == ["claude", "mcp", "add-json", "-s", "user", "sbarenda"]
-    assert json.loads(args[6]) == {"type": "http", "url": URL, "headersHelper": f"{tmp_path}/.bx-site-mcp/bin/mcp-header {ENV}"}
+    assert run.calls[0][:6] == ["claude", "mcp", "add-json", "-s", "user", "sbarenda"]
+    assert json.loads(run.calls[0][6]) == {"type": "http", "url": URL, "headersHelper": f"{tmp_path}/.bx-site-mcp/bin/mcp-header {ENV}"}
+    assert run.inputs[0] is None
+
+
+def test_add_site_windows_uses_env_header(tmp_path, run, monkeypatch):
+    monkeypatch.setattr(claude, "WINDOWS", True)
+    claude.add_site(tmp_path, "sbarenda", URL, ENV)
+    assert json.loads(run.calls[0][6]) == {"type": "http", "url": URL, "headers": {"X-Remote-Ai-Token": "${" + ENV + "}"}}
+
+
+def test_add_site_cmd_wrapper_uses_stdin(tmp_path, run, monkeypatch):
+    monkeypatch.setattr(claude, "WINDOWS", True)
+    monkeypatch.setattr(claude.shutil, "which", lambda name: "C:\\npm\\claude.cmd")
+    claude.add_site(tmp_path, "sbarenda", URL, ENV)
+    assert run.calls[0] == ["C:\\npm\\claude.cmd", "mcp", "add-json", "-s", "user", "sbarenda", "-"]
+    assert json.loads(run.inputs[0])["url"] == URL
+
+
+def test_claude_resolved_by_full_path(tmp_path, monkeypatch):
+    fake = Run()
+    monkeypatch.setattr(claude, "run", fake)
+    monkeypatch.setattr(claude.shutil, "which", lambda name: "C:\\Users\\u\\.local\\bin\\claude.cmd")
+    claude.remove_site(tmp_path, "nothing")
+    claude.ensure_plugin()
+    assert fake.calls[0][0] == "C:\\Users\\u\\.local\\bin\\claude.cmd"
 
 
 def test_add_replaces_own(tmp_path, run):

@@ -152,7 +152,7 @@ class Installer:
     def run(self) -> int:
         self.out(f"bx.site.mcp {VERSION} — подключение сайтов к ИИ-агентам")
         if not self.found:
-            wanted = "Cursor и Codex" if self.windows else "Claude Code"
+            wanted = "Cursor, Codex и Claude Code" if self.windows else "Claude Code"
             self.out(f"Не нашёл {wanted}. Установите хотя бы один и запустите команду снова.")
             return 1
         self.out("Нашёл: " + ", ".join(client.NAME for client in self.found))
@@ -179,7 +179,8 @@ class Installer:
         if old:
             self.out(f"\nНайдена старая настройка SB_REMOTE_AI_CONFIG={old}. Скрипт фото теперь берёт сайты из ~/.bx-site-mcp/sites.json; старый файл (в нём может быть токен) удалите и уберите переменную.")
         if self.windows:
-            self.out("\nПерезапустите Cursor и Codex (и окна терминала), чтобы они увидели токен.")
+            names = " и ".join(client.NAME for client in self.found)
+            self.out(f"\nПерезапустите {names} (и окна терминала), чтобы они увидели токен.")
         else:
             self.out("\nОткройте новую сессию Claude Code — сайты появятся в ней.")
         return 0

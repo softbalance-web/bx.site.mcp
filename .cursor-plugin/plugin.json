@@ -1,0 +1,15 @@
+{
+  "name": "bx-site-mcp",
+  "displayName": "СофтБаланс: публикация статей",
+  "version": "2.0.0",
+  "description": "Публикация статей (Markdown, Word, PDF) на сайты с модулем softbalance.remote.ai: фото уменьшает и заливает в медиабиблиотеку. Сайты подключает установщик (README).",
+  "author": {
+    "name": "СофтБаланс"
+  },
+  "keywords": [
+    "bitrix",
+    "mcp",
+    "markdown"
+  ],
+  "skills": "./skills/"
+}

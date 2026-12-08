@@ -1,0 +1,22 @@
+[project]
+name = "bx-site-mcp"
+version = "2.0.0"
+description = "Публикация статей и подключение сайтов с модулем softbalance.remote.ai к Cursor, Codex и Claude Code"
+requires-python = ">=3.11"
+dependencies = [
+    "Pillow>=10.4.0",
+    "mammoth>=1.8.0",
+    "pymupdf>=1.24.0",
+    "tomlkit>=0.13.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "scripts/tests"]
+python_files = ["test_*.py"]
+addopts = "-q"

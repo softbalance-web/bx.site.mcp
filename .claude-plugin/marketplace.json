@@ -1,0 +1,12 @@
+{
+  "name": "softbalance",
+  "owner": {
+    "name": "СофтБаланс"
+  },
+  "plugins": [
+    {
+      "name": "bx-site-mcp",
+      "source": "./"
+    }
+  ]
+}

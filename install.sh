@@ -1,0 +1,38 @@
+#!/bin/sh
+# bx.site.mcp — установка для Linux (Claude Code).
+# Запуск: curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/install.sh | sh
+# Без sudo. Ставит uv (если нет), скачивает плагин в ~/.bx-site-mcp и запускает диалог подключения сайтов.
+set -eu
+
+REPO_TAR="${BX_SITE_MCP_TAR:-https://github.com/softbalance-web/bx.site.mcp/archive/refs/heads/main.tar.gz}"
+TARGET="$HOME/.bx-site-mcp"
+
+fail() {
+    printf '\nОшибка установки: %s\n' "$1" >&2
+    exit 1
+}
+
+command -v curl >/dev/null 2>&1 || fail "нужен curl"
+command -v tar >/dev/null 2>&1 || fail "нужен tar"
+if ! (: </dev/tty) 2>/dev/null; then
+    fail "нет терминала для вопросов. Запустите команду в обычном окне терминала."
+fi
+
+PATH="$HOME/.local/bin:$PATH"
+export PATH
+if ! command -v uv >/dev/null 2>&1; then
+    echo "Ставлю uv (загрузчик Python, без sudo)..."
+    curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null || fail "uv не установился: https://docs.astral.sh/uv/getting-started/installation/"
+    command -v uv >/dev/null 2>&1 || fail "uv не найден в ~/.local/bin"
+fi
+
+echo "Скачиваю bx.site.mcp..."
+mkdir -p "$TARGET"
+chmod 700 "$TARGET"
+# прошлая версия кода — долой; окружение Python, список сайтов, токены и их копии остаются
+find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .venv ! -name sites.json ! -name env ! -name "*.bak-bx-site-mcp" -exec rm -rf {} +
+curl -fsSL "$REPO_TAR" | tar xz --strip-components=1 -C "$TARGET" || fail "не удалось скачать $REPO_TAR"
+chmod 700 "$TARGET/bin/mcp-header"
+
+echo "Готовлю Python и зависимости (первый раз — до минуты)..."
+exec uv run --quiet --no-dev --directory "$TARGET" python -m installer </dev/tty

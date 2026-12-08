@@ -1,25 +1,62 @@
-# Плагин публикации статей
+# bx.site.mcp
 
-Публикует статьи (Markdown, Word `.docx`, PDF) на сайты с модулем «СБ: Remote AI» (`softbalance.remote.ai`). Фото уменьшает и заливает в медиабиблиотеку сайта. Работает в Cursor, Claude Code и Codex.
+Подключает ИИ-агентов к сайтам на 1С-Битрикс с модулем «СБ: Remote AI» (`softbalance.remote.ai` 1.6.0 и новее) и публикует на них статьи: Markdown, Word (`.docx`), PDF. Фото статьи уменьшаются и загружаются в медиабиблиотеку сайта.
 
-Плагин даёт скилл `publish-article` и скрипт `scripts/prepare_article.py`. Сами сайты подключаются отдельными MCP-записями: по одной на сайт. Обычно у одного человека 2–3 сайта.
+## Установка — одна команда
 
-## Обновление с версии 1.0.x
+Перед установкой выпустите токен в админке каждого сайта: модуль «СБ: Remote AI» → вкладка «Токены».
 
-До версии 1.1.0 плагин сам подключал один сайт: MCP-сервер `sbarenda`, токен в переменной `SB_REMOTE_AI_TOKEN` (Cursor) или в настройках плагина (Claude). **После обновления этого подключения больше нет**, инструменты сайта пропадут, пока вы не подключите сайт заново:
+**Windows 11 — Cursor и Codex.** Откройте PowerShell и вставьте:
 
-1. Перенесите токен в переменную `SB_RA_TOKEN_<КЛЮЧ>` (раздел 1). Старую `SB_REMOTE_AI_TOKEN` можно удалить.
-2. Добавьте MCP-запись для каждого сайта (раздел 2) и перезапустите клиент.
-3. В файле `SB_REMOTE_AI_CONFIG` замените `token` на `tokenEnv` (раздел 3). Старый формат пока работает, но тогда токен хранится в двух местах.
+```powershell
+irm https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/install.ps1 | iex
+```
 
-## 1. Токен сайта — одна переменная окружения
+**Linux — Claude Code.** В терминале:
 
-Токен выпускается в админке сайта: модуль «СБ: Remote AI», вкладка «Токены». У каждого сайта свой токен. Положите его в переменную окружения с именем `SB_RA_TOKEN_<КЛЮЧ>`, где ключ — латиница в верхнем регистре, например `SB_RA_TOKEN_SBARENDA` или `SB_RA_TOKEN_SBARENDA_DEV`. Эту переменную читают и MCP-запись сайта, и скрипт фото. Токен вводится один раз и не попадает ни в файлы проекта, ни в чат.
+```bash
+curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/install.sh | sh
+```
 
-- Windows: `setx SB_RA_TOKEN_SBARENDA "токен"`. Затем закройте и снова откройте Cursor, Claude и терминал: переменная видна только новым процессам.
-- Linux и macOS: строка `export SB_RA_TOKEN_SBARENDA=токен` в файле окружения (`~/.profile` или свой файл с правами 600). Клиент нужно запускать из окружения, где переменная задана.
+Установщик спросит адрес сайта и токен (токен при вводе не виден), проверит его на сайте и покажет: «Сайт: example.ru (боевой), инфоблоки: Блог». Можно сразу добавить несколько сайтов. В конце перезапустите Cursor и Codex (Windows) или откройте новую сессию Claude Code (Linux).
 
-## 2. MCP-запись на каждый сайт
+Права администратора, вход в GitHub и отдельная установка Python не нужны: установщик сам ставит [uv](https://docs.astral.sh/uv/), а uv — Python.
+
+## Добавить, удалить, обновить
+
+Запустите ту же команду ещё раз: появится меню «добавить сайт / удалить сайт / показать подключённые». Каждый запуск заодно обновляет плагин до последней версии.
+
+## Что делает установщик
+
+| | Windows (Cursor, Codex) | Linux (Claude Code) |
+|---|---|---|
+| Код плагина | `%USERPROFILE%\.bx-site-mcp\` | `~/.bx-site-mcp/` |
+| Токен | переменная пользователя `SB_RA_TOKEN_<ИМЯ>` | строка в `~/.bx-site-mcp/env` (права 600) |
+| Подключение сайта | `~/.cursor/mcp.json`, `~/.codex/config.toml` (только свои записи; перед первой правкой — копия `*.bak-bx-site-mcp`) | `claude mcp add-json -s user`, токен отдаёт `~/.bx-site-mcp/bin/mcp-header` (headersHelper) |
+| Навык публикации | `~/.codex/skills/bx-site-publish-article` (его читают и Codex, и Cursor) | плагин Claude `bx-site-mcp@softbalance` |
+| Список сайтов для скрипта фото | `~/.bx-site-mcp/sites.json` (токенов в нём нет) | то же |
+
+Токен никуда, кроме этих мест, не записывается и не попадает в чат.
+
+Каждый сайт — отдельная MCP-запись. Сайт сам называет себя: описание каждого инструмента начинается с `[example.ru, боевой]`, первый блок каждого ответа — `Сайт: example.ru (боевой)`.
+
+## Публикация статьи
+
+Попросите агента: «опубликуй статью `article.docx` в блог на example.ru». Навык `bx-site-publish-article` переведёт файл в Markdown, загрузит фото скриптом `scripts/prepare_article.py` и создаст элемент инфоблока через MCP сайта.
+
+## Если вы ставили прежнюю версию
+
+Плагин `softbalance-remote-ai` из репозитория правил больше не обновляется. Отключите его (Claude Code: `claude plugin disable softbalance-remote-ai@softbalance-local`) и запустите установщик. Переменную `SB_REMOTE_AI_CONFIG` и её файл (в нём мог быть токен) после установки можно удалить: скрипт фото берёт сайты из `~/.bx-site-mcp/sites.json`.
+
+## Пока не поддерживается
+
+OpenCode, Claude Desktop, Claude Code на Windows, Cursor и Codex на Linux, macOS. Для них — ручная настройка ниже.
+
+## Ручная настройка
+
+Токен — в переменную окружения `SB_RA_TOKEN_<ИМЯ>` (Windows: `setx SB_RA_TOKEN_EXAMPLE "токен"`, затем перезапустить клиент).
+
+### MCP-запись на каждый сайт
 
 Заголовок — `X-Remote-Ai-Token`, сырой токен без `Bearer`. Заголовок `Authorization` не подходит: на хосте Apache отвечает на него ошибкой 500.
 
@@ -28,13 +65,13 @@
 ```json
 {
   "mcpServers": {
-    "sbarenda": {
-      "url": "https://sbarenda.ru/mcp/",
-      "headers": { "X-Remote-Ai-Token": "${env:SB_RA_TOKEN_SBARENDA}" }
+    "example": {
+      "url": "https://example.ru/mcp/",
+      "headers": { "X-Remote-Ai-Token": "${env:SB_RA_TOKEN_EXAMPLE}" }
     },
-    "sbarenda-dev": {
-      "url": "https://<адрес dev>/mcp/",
-      "headers": { "X-Remote-Ai-Token": "${env:SB_RA_TOKEN_SBARENDA_DEV}" }
+    "example-dev": {
+      "url": "https://dev.example.ru/mcp/",
+      "headers": { "X-Remote-Ai-Token": "${env:SB_RA_TOKEN_EXAMPLE_DEV}" }
     }
   }
 }
@@ -43,8 +80,8 @@
 **Claude Code** — одна команда на сайт. Одинарные кавычки обязательны: в настройки должна попасть ссылка на переменную, а не сам токен.
 
 ```bash
-claude mcp add --transport http --scope user sbarenda https://sbarenda.ru/mcp/ \
-  --header 'X-Remote-Ai-Token: ${SB_RA_TOKEN_SBARENDA}'
+claude mcp add --transport http --scope user example https://example.ru/mcp/ \
+  --header 'X-Remote-Ai-Token: ${SB_RA_TOKEN_EXAMPLE}'
 ```
 
 `--scope user` подключает сайт во всех проектах, `--scope local` — только в текущем.
@@ -52,42 +89,31 @@ claude mcp add --transport http --scope user sbarenda https://sbarenda.ru/mcp/ \
 **Codex** — вручную в `~/.codex/config.toml`. У `codex mcp add` нет флага для заголовка, а `--bearer-token-env-var` шлёт `Authorization`, это ошибка 500:
 
 ```toml
-[mcp_servers.sbarenda]
-url = "https://sbarenda.ru/mcp/"
-env_http_headers = { "X-Remote-Ai-Token" = "SB_RA_TOKEN_SBARENDA" }
+[mcp_servers.example]
+url = "https://example.ru/mcp/"
+env_http_headers = { "X-Remote-Ai-Token" = "SB_RA_TOKEN_EXAMPLE" }
 ```
 
-Codex молча пропускает ключ с опечаткой. После правки проверьте `codex mcp get sbarenda`: должно быть `env_http_headers: X-Remote-Ai-Token=SB_RA_TOKEN_SBARENDA`.
+Codex молча пропускает ключ с опечаткой. После правки проверьте `codex mcp get example`: должно быть `env_http_headers: X-Remote-Ai-Token=SB_RA_TOKEN_EXAMPLE`.
 
-После подключения клиент нужно перезапустить. Сайт с модулем 1.6.0 и новее сам называет себя: в начале описания каждого инструмента стоит `[sbarenda.ru, боевой]`, первый блок каждого ответа — `Сайт: sbarenda.ru (боевой)`, второй — данные. Боевые сайты помечены «боевой», тестовые — «тестовый».
+После подключения клиент нужно перезапустить. Сайт с модулем 1.6.0 и новее сам называет себя: в начале описания каждого инструмента стоит `[example.ru, боевой]`, первый блок каждого ответа — `Сайт: example.ru (боевой)`, второй — данные. Боевые сайты помечены «боевой», тестовые — «тестовый».
 
-## 3. Скрипт фото
+### Скрипт фото без установщика
 
-Один раз установить зависимости: `pip install -r requirements.txt` (Python 3.10+).
-
-Настройки — JSON вне репозитория, путь к нему — в переменной `SB_REMOTE_AI_CONFIG`. Образец — `config.example.json`. Ключ сайта — то, что передаётся в `--site`. Токенов в файле нет, только имена переменных:
+Python 3.11+, зависимости — `pip install Pillow mammoth pymupdf`. Настройки — JSON, путь к нему в переменной `SB_REMOTE_AI_CONFIG` (без неё — `~/.bx-site-mcp/sites.json`):
 
 ```json
-{
-  "sites": {
-    "sbarenda": { "title": "sbarenda.ru", "uploadUrl": "https://sbarenda.ru/mcp/upload/", "tokenEnv": "SB_RA_TOKEN_SBARENDA" }
-  }
-}
+{"sites": {"example": {"title": "example.ru", "uploadUrl": "https://example.ru/mcp/upload/", "tokenEnv": "SB_RA_TOKEN_EXAMPLE"}}}
 ```
-
-Старый формат (общий `uploadUrl` и `token` в записи сайта) тоже работает.
 
 ```bash
-python scripts/prepare_article.py --site sbarenda path/to/article.docx
+python scripts/prepare_article.py --site example path/to/article.docx
 ```
 
-Скрипт:
-- переводит Word и PDF в Markdown;
-- уменьшает фото (≤ 2000 px, ≤ 2 МБ) с учётом поворота из EXIF;
-- отправляет фото на `/mcp/upload/` нужного сайта;
-- подставляет в текст https-ссылки медиабиблиотеки;
-- пишет `<имя>.cloud.md` и печатает JSON с путём к нему, списком картинок и сайтом (`site`, `prod`).
+## Разработка
 
-Если сайт ограничил частоту загрузок (ответ 429), скрипт ждёт и повторяет. Старый `.doc` нужно заранее сохранить как `.docx`.
+```bash
+uv run pytest
+```
 
-Тесты скрипта: `cd scripts && python -I tests/test_prepare_article.py`. Они работают с локальной заглушкой, на сайты не обращаются.
+Тесты работают с локальными заглушками и на сайты не обращаются.

@@ -1,6 +1,6 @@
 ---
-name: softbalance-publish-article
-description: Публикует статью на сайт через MCP softbalance.remote.ai. Принимает Markdown, Word (.docx) и PDF: текст переводит в Markdown, фото уменьшает и заменяет ссылками на медиабиблиотеку сайта. Использовать, когда пользователь просит опубликовать, добавить или обновить статью с фото.
+name: bx-site-publish-article
+description: Публикует статью на сайт через MCP модуля softbalance.remote.ai (установщик bx.site.mcp). Принимает Markdown, Word (.docx) и PDF: текст переводит в Markdown, фото уменьшает и заменяет ссылками на медиабиблиотеку сайта. Использовать, когда пользователь просит опубликовать, добавить или обновить статью с фото.
 ---
 
 # Публикация статьи
@@ -18,15 +18,23 @@ description: Публикует статью на сайт через MCP softba
 
 ## Порядок
 
-1. Запусти скрипт этого плагина, передав ключ сайта и путь к статье:
+1. Запусти скрипт фото, передав ключ сайта и путь к статье. Ключ сайта = имя MCP-записи этого сайта (например `sbarenda`).
 
-```bash
-python scripts/prepare_article.py --site <ключ сайта> path/to/article.docx
+Windows (PowerShell):
+
+```powershell
+uv run --project "$env:USERPROFILE\.bx-site-mcp" python "$env:USERPROFILE\.bx-site-mcp\scripts\prepare_article.py" --site <ключ сайта> path\to\article.docx
 ```
 
-`--site` — ключ из файла настроек автора (`SB_REMOTE_AI_CONFIG`). Это тот же сайт, что и у MCP-записи, в которую будешь публиковать. Скрипт лежит в каталоге `scripts` плагина `softbalance-remote-ai`. Перед первым запуском — `pip install -r requirements.txt` рядом с ним.
+Linux:
 
-Токен скрипт берёт из переменной окружения `tokenEnv` сайта. Токен в команду и в чат не подставлять. Оригиналы картинок скрипт не меняет: он пишет рядом файл `<имя>.cloud.md` и печатает JSON с путём, списком ссылок и сайтом (`site`, `prod`). Проверь, что `site` совпадает с сайтом публикации.
+```bash
+uv run --project ~/.bx-site-mcp python ~/.bx-site-mcp/scripts/prepare_article.py --site <ключ сайта> path/to/article.docx
+```
+
+Сайты скрипт берёт из `~/.bx-site-mcp/sites.json` — его ведёт установщик bx.site.mcp. Если папки `~/.bx-site-mcp` нет (сайты настроены вручную по README), запусти `python scripts/prepare_article.py …` из папки этого плагина с файлом настроек из `SB_REMOTE_AI_CONFIG`. Нет нужного сайта в настройках — попроси пользователя запустить установщик ещё раз и добавить сайт.
+
+Токен скрипт берёт сам (переменная окружения или `~/.bx-site-mcp/env`). Токен в команду и в чат не подставлять. Оригиналы картинок скрипт не меняет: он пишет рядом файл `<имя>.cloud.md` и печатает JSON с путём, списком ссылок и сайтом (`site`, `prod`). Проверь, что `site` совпадает с сайтом публикации.
 
 2. Опубликуй текст из `<имя>.cloud.md` инструментом `bitrix_add_element` нужного сайта: `detailText` — весь текст, `detailTextType` — `md`. Локальные пути `photos/...` в MCP не отправлять.
 3. Для уже существующей статьи используй `bitrix_update_element`: в `fields` передай `DETAIL_TEXT` и `DETAIL_TEXT_TYPE=md`.

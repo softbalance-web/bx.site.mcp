@@ -1,0 +1,148 @@
+import json
+import tomllib
+
+import pytest
+
+from installer.__main__ import main
+from installer.clients import codex, cursor
+from installer.probe import ProbeError, SiteInfo
+
+TOKEN = "secret-token-123"
+
+
+class Store:
+    def __init__(self):
+        self.values = {}
+
+    def set(self, name, value):
+        self.values[name] = value
+
+    def get(self, name):
+        return self.values.get(name)
+
+    def delete(self, name):
+        self.values.pop(name, None)
+
+
+class Script:
+    """Ответы пользователя по очереди; лишний вопрос — ошибка теста."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.questions = []
+
+    def __call__(self, prompt=""):
+        self.questions.append(prompt)
+        if not self.answers:
+            raise AssertionError("лишний вопрос: " + prompt)
+        return self.answers.pop(0)
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.delenv("SB_REMOTE_AI_CONFIG", raising=False)
+    monkeypatch.setattr(codex.shutil, "which", lambda name: None)
+    (tmp_path / ".cursor").mkdir()
+    (tmp_path / ".codex").mkdir()
+    return tmp_path
+
+
+def ok_probe(url, token):
+    assert token == TOKEN
+    return SiteInfo("sbarenda.ru", True, "1.6.0", ["Блог"])
+
+
+def run(home, answers, probe=ok_probe, store=None, secret=TOKEN):
+    lines = []
+    store = store or Store()
+    code = main(home=home, ask=Script(*answers), ask_secret=lambda prompt="": secret, out=lines.append,
+                probe=probe, store=store, clients=[cursor, codex], windows=True)
+    return code, "\n".join(map(str, lines)), store
+
+
+def files_text(home):
+    return "".join(p.read_text(encoding="utf-8", errors="replace") for p in home.rglob("*") if p.is_file())
+
+
+def test_add_site_full(env):
+    code, out, store = run(env, ["sbarenda.ru", "", "", "н"])
+    assert code == 0
+    assert store.values == {"SB_RA_TOKEN_SBARENDA": TOKEN}
+    assert cursor.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}
+    assert codex.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}
+    sites = json.loads((env / ".bx-site-mcp" / "sites.json").read_text(encoding="utf-8"))["sites"]
+    assert sites["sbarenda"]["tokenEnv"] == "SB_RA_TOKEN_SBARENDA"
+    assert (env / ".codex" / "skills" / "bx-site-publish-article" / "SKILL.md").is_file()
+    assert "боевой" in out and "Блог" in out and "Перезапустите" in out
+    assert TOKEN not in out
+    assert TOKEN not in files_text(env)
+
+
+def test_probe_error_writes_nothing(env):
+    def bad(url, token):
+        raise ProbeError("Неверный токен")
+    code, out, store = run(env, ["sbarenda.ru", "н"], probe=bad)
+    assert "Неверный токен" in out
+    assert store.values == {}
+    assert not (env / ".cursor" / "mcp.json").exists()
+    assert not (env / ".bx-site-mcp" / "sites.json").exists()
+
+
+def test_bad_url(env):
+    code, out, store = run(env, ["http://sbarenda.ru", "н"])
+    assert "https" in out
+    assert store.values == {}
+
+
+def test_custom_key(env):
+    run(env, ["sbarenda.ru", "prod", "", "н"])
+    assert cursor.list_sites(env) == {"prod": "https://sbarenda.ru/mcp/"}
+
+
+def test_busy_key_declined(env):
+    store = Store()
+    run(env, ["sbarenda.ru", "", "", "н"], store=store)
+    code, out, store = run(env, ["1", "other.ru", "sbarenda", "н", "0"], store=store)
+    assert cursor.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}
+
+
+def test_remove_site(env):
+    store = Store()
+    run(env, ["sbarenda.ru", "", "", "н"], store=store)
+    code, out, store = run(env, ["2", "1", "0"], store=store)
+    assert cursor.list_sites(env) == {}
+    assert codex.list_sites(env) == {}
+    assert store.values == {}
+    assert json.loads((env / ".bx-site-mcp" / "sites.json").read_text(encoding="utf-8"))["sites"] == {}
+
+
+def test_no_clients(tmp_path, monkeypatch):
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.setattr(codex.shutil, "which", lambda name: None)
+    code, out, store = run(tmp_path, [])
+    assert code == 1
+    assert "Не нашёл" in out
+
+
+def test_interrupt(env):
+    def stop(prompt=""):
+        raise KeyboardInterrupt
+    lines = []
+    code = main(home=env, ask=stop, ask_secret=stop, out=lines.append, probe=ok_probe, store=Store(), clients=[cursor, codex], windows=True)
+    assert code == 130
+    assert "Прервано" in "\n".join(lines)
+
+
+def test_old_config_note(env, monkeypatch):
+    monkeypatch.setenv("SB_REMOTE_AI_CONFIG", "/x/old.json")
+    code, out, store = run(env, ["sbarenda.ru", "", "", "н"])
+    assert "SB_REMOTE_AI_CONFIG" in out and "/x/old.json" in out
+
+
+def test_broken_cursor_file_reported(env):
+    (env / ".cursor" / "mcp.json").write_text("{broken", encoding="utf-8")
+    code, out, store = run(env, ["sbarenda.ru", "", "", "н"])
+    assert "mcp.json" in out
+    assert (env / ".cursor" / "mcp.json").read_text(encoding="utf-8") == "{broken"
+    assert codex.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}

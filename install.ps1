@@ -41,7 +41,7 @@
             New-Item -ItemType Directory -Path $target -Force | Out-Null
             # прошлая версия кода — долой; окружение Python, список сайтов и их копии остаются
             Get-ChildItem -LiteralPath $target -Force |
-                Where-Object { $_.Name -ne '.venv' -and $_.Name -ne 'sites.json' -and $_.Name -ne 'env' -and $_.Name -notlike '*.bak-bx-site-mcp' } |
+                Where-Object { $_.Name -ne '.venv' -and $_.Name -ne 'sites.json' -and $_.Name -ne 'env' -and $_.Name -ne 'tokens' -and $_.Name -notlike '*.bak-bx-site-mcp' } |
                 Remove-Item -Recurse -Force
             Get-ChildItem -LiteralPath $src -Force | Copy-Item -Destination $target -Recurse -Force
         }

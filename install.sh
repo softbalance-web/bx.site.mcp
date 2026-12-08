@@ -33,8 +33,8 @@ trap 'rm -rf "$NEW"' EXIT
 curl -fsSL "$REPO_TAR" | tar xz --strip-components=1 -C "$NEW" && [ -f "$NEW/installer/__main__.py" ] || fail "не удалось скачать $REPO_TAR"
 mkdir -p "$TARGET"
 chmod 700 "$TARGET"
-# прошлая версия кода — долой; окружение Python, список сайтов, токены и их копии остаются
-find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .venv ! -name sites.json ! -name env ! -name "*.bak-bx-site-mcp" -exec rm -rf {} +
+# прошлая версия кода — долой; окружение Python, список сайтов, токены (env, tokens/) и копии остаются
+find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .venv ! -name sites.json ! -name env ! -name tokens ! -name "*.bak-bx-site-mcp" -exec rm -rf {} +
 cp -R "$NEW"/. "$TARGET"/
 chmod 700 "$TARGET/bin/mcp-header"
 

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# headersHelper для Claude Code: печатает {"X-Remote-Ai-Token": …} из ~/.bx-site-mcp/env (строки ИМЯ=значение).
+# Файл не исполняется (не source) — значение только читается. Вызов: mcp-header SB_RA_TOKEN_<КЛЮЧ>
+set -euo pipefail
+name="${1:-}"
+[[ "$name" =~ ^SB_RA_TOKEN_[A-Z0-9_]+$ ]] || { echo "mcp-header: недопустимое имя переменной: $name" >&2; exit 2; }
+file="$HOME/.bx-site-mcp/env"
+value=""
+if [[ -f "$file" ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "${line%%=*}" == "$name" && "$line" == *=* ]]; then
+      value="${line#*=}"
+    fi
+  done < "$file"
+fi
+value="${value%$'\r'}"
+[[ -n "$value" ]] || { echo "mcp-header: в $file нет $name — запустите установщик bx.site.mcp" >&2; exit 1; }
+[[ "$value" =~ ^[A-Za-z0-9._~-]+$ ]] || { echo "mcp-header: у $name недопустимые символы — введите токен заново установщиком" >&2; exit 1; }
+printf '{"X-Remote-Ai-Token":"%s"}\n' "$value"

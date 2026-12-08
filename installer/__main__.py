@@ -137,11 +137,16 @@ class Installer:
     def refresh_skills(self) -> None:
         if not self.connected():
             return
-        if self.windows:
+        folders = []
+        for client in self.found:
+            folder = getattr(client, "skill_dir", None)
+            if folder and folder(self.home) not in folders:
+                folders.append(folder(self.home))
+        for folder in folders:
             try:
-                skill.install(self.home, SOURCE)
+                skill.install(folder, SOURCE)
             except OSError as error:
-                self.out(f"! Не удалось поставить навык публикации: {error}")
+                self.out(f"! Не удалось поставить навык публикации в {folder}: {error}")
         for client in self.found:
             ensure = getattr(client, "ensure_plugin", None)
             if ensure:
@@ -152,7 +157,7 @@ class Installer:
     def run(self) -> int:
         self.out(f"bx.site.mcp {VERSION} — подключение сайтов к ИИ-агентам")
         if not self.found:
-            wanted = "Cursor, Codex и Claude Code" if self.windows else "Claude Code"
+            wanted = "Cursor, Codex, Claude Code, OpenCode и DeepSeek Harness" if self.windows else "Claude Code и OpenCode"
             self.out(f"Не нашёл {wanted}. Установите хотя бы один и запустите команду снова.")
             return 1
         self.out("Нашёл: " + ", ".join(client.NAME for client in self.found))

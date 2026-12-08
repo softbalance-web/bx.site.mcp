@@ -1,4 +1,4 @@
-# bx.site.mcp — установка для Windows 11 (Cursor, Codex, Claude Code).
+# bx.site.mcp — установка для Windows 11 (Cursor, Codex, Claude Code, OpenCode, DeepSeek Harness).
 # Запуск в PowerShell: irm https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/install.ps1 | iex
 # Без прав администратора. Ставит uv (если нет), скачивает плагин в %USERPROFILE%\.bx-site-mcp и запускает диалог подключения сайтов.
 

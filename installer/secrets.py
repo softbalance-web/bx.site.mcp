@@ -32,6 +32,9 @@ class FileStore:
         key, sep, _ = line.partition("=")
         return sep == "=" and key.strip() == name
 
+    def _token_file(self, name: str) -> Path:
+        return self.file.parent / "tokens" / name
+
     def get(self, name: str) -> str | None:
         for line in self._lines():
             if self._is(line, name):
@@ -40,8 +43,19 @@ class FileStore:
 
     def set(self, name: str, value: str) -> None:
         self._write([line for line in self._lines() if not self._is(line, name)] + [f"{name}={value}"])
+        # отдельный файл с одним токеном — для клиентов, которые читают токен из файла (OpenCode: {file:…})
+        token = self._token_file(name)
+        token.parent.mkdir(mode=0o700, exist_ok=True)
+        os.chmod(token.parent, 0o700)
+        old = os.umask(0o077)
+        try:
+            write_atomic(token, value, backup=False)
+        finally:
+            os.umask(old)
+        os.chmod(token, 0o600)
 
     def delete(self, name: str) -> None:
+        self._token_file(name).unlink(missing_ok=True)
         lines = self._lines()
         kept = [line for line in lines if not self._is(line, name)]
         if kept != lines:

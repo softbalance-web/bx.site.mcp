@@ -20,7 +20,7 @@ description: Публикует статью на сайт через MCP мод
 
 1. Запусти скрипт фото, передав ключ сайта и путь к статье. Ключ сайта = имя MCP-записи этого сайта (например `example`).
 
-Windows (PowerShell):
+Windows (PowerShell; Codex, Cursor, Claude Code, OpenCode, DeepSeek Harness):
 
 ```powershell
 uv run --project "$env:USERPROFILE\.bx-site-mcp" python "$env:USERPROFILE\.bx-site-mcp\scripts\prepare_article.py" --site <ключ сайта> path\to\article.docx

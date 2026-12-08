@@ -84,4 +84,16 @@ def test_file_store_no_backup_copy(tmp_path):
     store = secrets.FileStore(tmp_path)
     store.set("A", "1")
     store.set("A", "2")
-    assert sorted(p.name for p in (tmp_path / ".bx-site-mcp").iterdir()) == ["env"]
+    assert sorted(p.name for p in (tmp_path / ".bx-site-mcp").iterdir()) == ["env", "tokens"]
+
+
+def test_file_store_token_files(tmp_path):
+    store = secrets.FileStore(tmp_path)
+    store.set("SB_RA_TOKEN_A", "tok")
+    token = tmp_path / ".bx-site-mcp" / "tokens" / "SB_RA_TOKEN_A"
+    assert token.read_text(encoding="utf-8") == "tok"
+    if os.name == "posix":
+        assert stat.S_IMODE(token.stat().st_mode) == 0o600
+        assert stat.S_IMODE(token.parent.stat().st_mode) == 0o700
+    store.delete("SB_RA_TOKEN_A")
+    assert not token.exists()

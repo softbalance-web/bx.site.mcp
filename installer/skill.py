@@ -1,14 +1,12 @@
-"""Навык публикации для Codex и Cursor (Windows): Cursor читает навыки и из папки Codex ~/.codex/skills."""
+"""Навык публикации: копия skills/publish-article в папку навыков клиента (Codex и Cursor — ~/.codex/skills, OpenCode, DSH — свои)."""
 import shutil
 from pathlib import Path
-
-from installer.clients.codex import config_dir
 
 NAME = "bx-site-publish-article"
 
 
-def install(home: Path, source: Path) -> Path:
-    target = config_dir(home) / "skills" / NAME
+def install(skills_dir: Path, source: Path) -> Path:
+    target = skills_dir / NAME
     if target.exists():
         shutil.rmtree(target)
     shutil.copytree(source / "skills" / "publish-article", target)

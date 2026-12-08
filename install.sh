@@ -1,5 +1,5 @@
 #!/bin/sh
-# bx.site.mcp — установка для Linux (Claude Code).
+# bx.site.mcp — установка для Linux (Claude Code, OpenCode).
 # Запуск: curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/install.sh | sh
 # Без sudo. Ставит uv (если нет), скачивает плагин в ~/.bx-site-mcp и запускает диалог подключения сайтов.
 set -eu

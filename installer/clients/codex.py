@@ -21,6 +21,10 @@ def _path(home: Path) -> Path:
     return config_dir(home) / "config.toml"
 
 
+def skill_dir(home: Path) -> Path:
+    return config_dir(home) / "skills"
+
+
 def detected(home: Path) -> bool:
     return _path(home).is_file() or shutil.which("codex") is not None
 

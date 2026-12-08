@@ -6,19 +6,19 @@
 
 Перед установкой выпустите токен в админке каждого сайта: модуль «СБ: Remote AI» → вкладка «Токены».
 
-**Windows 11 — Cursor, Codex и Claude Code.** Откройте PowerShell и вставьте:
+**Windows 11 — Cursor, Codex, Claude Code, OpenCode и DeepSeek Harness.** Откройте PowerShell и вставьте:
 
 ```powershell
 irm https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/install.ps1 | iex
 ```
 
-**Linux — Claude Code.** В терминале:
+**Linux — Claude Code и OpenCode.** В терминале:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/install.sh | sh
 ```
 
-Установщик спросит адрес сайта и токен (токен при вводе не виден), проверит его на сайте и покажет: «Сайт: example.ru (боевой), инфоблоки: Блог». Можно сразу добавить несколько сайтов. В конце перезапустите клиенты (Windows) или откройте новую сессию Claude Code (Linux).
+Установщик спросит адрес сайта и токен (токен при вводе не виден), проверит его на сайте и покажет: «Сайт: example.ru (боевой), инфоблоки: Блог». Можно сразу добавить несколько сайтов. Установщик сам находит клиенты на компьютере и подключает сайт к каждому. В конце перезапустите их (Windows) или откройте новую сессию (Linux).
 
 Права администратора, вход в GitHub и отдельная установка Python не нужны: установщик сам ставит [uv](https://docs.astral.sh/uv/), а uv — Python.
 
@@ -28,13 +28,20 @@ curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/in
 
 ## Что делает установщик
 
-| | Windows (Cursor, Codex, Claude Code) | Linux (Claude Code) |
+| | Windows | Linux |
 |---|---|---|
+| Клиенты | Cursor, Codex, Claude Code, OpenCode, DeepSeek Harness | Claude Code, OpenCode |
 | Код плагина | `%USERPROFILE%\.bx-site-mcp\` | `~/.bx-site-mcp/` |
-| Токен | переменная пользователя `SB_RA_TOKEN_<ИМЯ>` | строка в `~/.bx-site-mcp/env` (права 600) |
-| Подключение сайта | `~/.cursor/mcp.json`, `~/.codex/config.toml` (только свои записи; перед первой правкой — копия `*.bak-bx-site-mcp`); Claude Code — `claude mcp add-json -s user` с заголовком `${SB_RA_TOKEN_<ИМЯ>}` | `claude mcp add-json -s user`, токен отдаёт `~/.bx-site-mcp/bin/mcp-header` (headersHelper) |
-| Навык публикации | `~/.codex/skills/bx-site-publish-article` (его читают и Codex, и Cursor); Claude Code — плагин `bx-site-mcp@softbalance` | плагин Claude `bx-site-mcp@softbalance` |
+| Токен | переменная пользователя `SB_RA_TOKEN_<ИМЯ>` | `~/.bx-site-mcp/env` и `~/.bx-site-mcp/tokens/<ПЕРЕМЕННАЯ>` (права 600) |
+| Cursor | `~/.cursor/mcp.json`, заголовок `${env:…}` | — |
+| Codex | `~/.codex/config.toml`, `env_http_headers` | — |
+| Claude Code | `claude mcp add-json -s user`, заголовок `${…}` | `claude mcp add-json -s user`, headersHelper `~/.bx-site-mcp/bin/mcp-header` |
+| OpenCode | `~/.config/opencode/opencode.json`, заголовок `{env:…}` | то же, заголовок `{file:~/.bx-site-mcp/tokens/…}` |
+| DeepSeek Harness | `~/.dsh/cordis.patch.yml`, строка `@deepseek-ai/dsh-mcp-client`, заголовок `${credential:…}` | пока нет |
+| Навык публикации | `~/.codex/skills` (Codex и Cursor), `~/.config/opencode/skills`, `~/.dsh/skills`; Claude Code — плагин `bx-site-mcp@softbalance` | плагин Claude, `~/.config/opencode/skills` |
 | Список сайтов для скрипта фото | `~/.bx-site-mcp/sites.json` (токенов в нём нет) | то же |
+
+В файлах клиентов установщик меняет только свои записи; перед первой правкой файла делает копию `*.bak-bx-site-mcp`. Файлы с комментариями (JSONC) и повреждённые файлы не трогает — сообщает и останавливается. В `cordis.patch.yml` свой блок стоит между строками `# bx-site-mcp: <имя> (begin/end)`.
 
 Токен никуда, кроме этих мест, не записывается и не попадает в чат.
 
@@ -50,7 +57,7 @@ curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/in
 
 ## Пока не поддерживается
 
-OpenCode, Claude Desktop, Cursor и Codex на Linux, macOS. Для них — ручная настройка ниже.
+Claude Desktop, Cursor, Codex и DeepSeek Harness на Linux, macOS. Для них — ручная настройка ниже.
 
 ## Ручная настройка
 

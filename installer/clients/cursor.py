@@ -16,6 +16,13 @@ def detected(home: Path) -> bool:
     return (home / ".cursor").is_dir()
 
 
+def skill_dir(home: Path) -> Path:
+    """Cursor читает навыки и из папки Codex — туда же, чтобы не было двух копий."""
+    from installer.clients.codex import config_dir
+
+    return config_dir(home) / "skills"
+
+
 def _load(home: Path) -> dict:
     path = _path(home)
     if not path.exists():

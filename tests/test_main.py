@@ -169,3 +169,21 @@ def test_os_error_in_client_no_traceback(env, monkeypatch):
     code, out, store = run(env, ["sbarenda.ru", "", "", "н"])
     assert code == 0
     assert "файл занят" in out
+
+
+def test_skill_installed_for_every_client_dir(env, monkeypatch):
+    from installer.clients import dsh, opencode
+    monkeypatch.delenv("DSH_HOME", raising=False)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setattr(opencode, "cli_major", lambda: None)
+    monkeypatch.setattr(opencode, "WINDOWS", True)
+    (env / ".config" / "opencode").mkdir(parents=True)
+    (env / ".dsh").mkdir()
+    lines = []
+    code = main(home=env, ask=Script("sbarenda.ru", "", "", "н"), ask_secret=lambda prompt="": TOKEN, out=lines.append,
+                probe=ok_probe, store=Store(), clients=[cursor, codex, opencode, dsh], windows=True)
+    assert code == 0
+    for folder in (env / ".codex" / "skills", env / ".config" / "opencode" / "skills", env / ".dsh" / "skills"):
+        assert (folder / "bx-site-publish-article" / "SKILL.md").is_file(), folder
+    assert opencode.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}
+    assert dsh.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}

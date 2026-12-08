@@ -35,3 +35,15 @@ def key_from_host(host: str) -> str:
 
 def env_name(key: str) -> str:
     return "SB_RA_TOKEN_" + re.sub(r"[^A-Z0-9]+", "_", key.upper()).strip("_")
+
+
+def key_suggestion(title: str, host: str) -> str:
+    """Имя сайта для агента: из названия, которое сайт сообщает сам (латиница), иначе из хоста."""
+    text = title.strip().lower()
+    if text and re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", text):
+        return key_from_host(text)
+    if text and not re.search(r"[^\x00-\x7f]", text):
+        slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+        if slug:
+            return slug[:40].strip("-")
+    return key_from_host(host)

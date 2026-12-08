@@ -34,3 +34,16 @@ def test_normalize_url(raw, url):
 def test_normalize_url_rejects(raw):
     with pytest.raises(ValueError):
         normalize_url(raw)
+
+
+@pytest.mark.parametrize("title,host,key", [
+    ("sbarenda dev", "sbarenda-test.sb-oir.ru", "sbarenda-dev"),
+    ("sbarenda.ru", "sbarenda.ru", "sbarenda"),
+    ("www.example.ru", "x.ru", "example"),
+    ("Сайт СофтБаланс", "sb-vnedr.ru", "sb-vnedr"),
+    ("", "dev.sbarenda.ru", "sbarenda-dev"),
+    ("My Shop: Dev!", "a.ru", "my-shop-dev"),
+])
+def test_key_suggestion(title, host, key):
+    from installer.keys import key_suggestion
+    assert key_suggestion(title, host) == key

@@ -10,7 +10,7 @@ from installer import VERSION, registry, secrets, skill
 from installer import probe as probe_module
 from installer.clients import for_platform
 from installer.fsutil import ConfigError
-from installer.keys import env_name, key_from_host, normalize_url
+from installer.keys import env_name, key_suggestion, normalize_url
 
 SOURCE = Path(__file__).resolve().parent.parent
 YES = {"д", "да", "y", "yes"}
@@ -54,7 +54,7 @@ class Installer:
         kind = "боевой" if info.prod else "тестовый"
         blocks = ", ".join(info.iblocks) if info.iblocks else "нет доступных"
         self.out(f"Сайт: {info.title} ({kind}), модуль {info.version}, инфоблоки: {blocks}")
-        suggestion = key_from_host(urlsplit(url).hostname or "")
+        suggestion = key_suggestion(info.title, urlsplit(url).hostname or "")
         key = self.ask(f"Короткое имя сайта для агента [{suggestion}]: ").strip().lower() or suggestion
         if not KEY_RE.fullmatch(key):
             self.out("! Имя — латиница, цифры и дефис, до 40 символов.")

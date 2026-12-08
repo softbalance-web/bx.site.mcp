@@ -37,6 +37,7 @@
             Invoke-WebRequest -UseBasicParsing -Uri $repo -OutFile $zip
             Expand-Archive -Path $zip -DestinationPath $tmp -Force
             $src = Join-Path $tmp 'bx.site.mcp-main'
+            if (-not (Test-Path (Join-Path $src 'installer\__main__.py'))) { throw 'архив плагина повреждён' }
             New-Item -ItemType Directory -Path $target -Force | Out-Null
             # прошлая версия кода — долой; окружение Python, список сайтов и их копии остаются
             Get-ChildItem -LiteralPath $target -Force |

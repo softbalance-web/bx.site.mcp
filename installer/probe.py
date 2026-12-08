@@ -1,4 +1,5 @@
 """Проверка токена на сайте: initialize и список инфоблоков через MCP модуля softbalance.remote.ai."""
+import http.client
 import json
 import re
 import time
@@ -25,12 +26,25 @@ class SiteInfo:
     iblocks: list[str] = field(default_factory=list)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Не идти за перенаправлением: urllib превратил бы POST в GET и унёс заголовок с токеном на другой адрес."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def _http_post(url: str, headers: dict[str, str], body: str) -> tuple[int, str, str]:
     request = urllib.request.Request(url, data=body.encode("utf-8"), headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with _opener.open(request, timeout=20) as response:
             return response.status, response.headers.get("Content-Type", ""), response.read().decode("utf-8", "replace")
     except HTTPError as error:
+        if 300 <= error.code < 400:
+            location = error.headers.get("Location", "") if error.headers else ""
+            raise ProbeError(f"Сайт перенаправляет запрос на {location or 'другой адрес'}. Укажите в установщике этот адрес.") from None
         return error.code, error.headers.get("Content-Type", "") if error.headers else "", error.read().decode("utf-8", "replace")
 
 
@@ -74,7 +88,7 @@ def probe(mcp_url: str, token: str, post=_http_post, sleep=time.sleep) -> SiteIn
         body = json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": params}, ensure_ascii=False)
         try:
             answer = post(mcp_url, headers, body)
-        except (URLError, TimeoutError, OSError):
+        except (URLError, TimeoutError, OSError, http.client.HTTPException):
             raise ProbeError(f"Сайт не отвечает: {mcp_url}. Проверьте адрес и интернет.") from None
         return _payload(*answer)
 
@@ -95,7 +109,9 @@ def probe(mcp_url: str, token: str, post=_http_post, sleep=time.sleep) -> SiteIn
     iblocks: list[str] = []
     if len(texts) > 1:
         try:
-            iblocks = [str(item.get("name", "")) for item in json.loads(texts[1]) if isinstance(item, dict)]
+            listed = json.loads(texts[1])
         except ValueError:
-            iblocks = []
+            listed = []
+        if isinstance(listed, list):
+            iblocks = [str(item.get("name", "")) for item in listed if isinstance(item, dict)]
     return SiteInfo(title or mcp_url, "боевой" in label, version, iblocks)

@@ -97,3 +97,43 @@ def test_token_edges_trimmed():
     post = Fake(INIT, CALL)
     probe(URL, " abc\n", post=post, sleep=lambda s: None)
     assert post.calls[0][1]["X-Remote-Ai-Token"] == "abc"
+
+
+def test_redirect_not_followed_and_reported():
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from installer.probe import _http_post
+
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(self.headers.get("X-Remote-Ai-Token"))
+            self.send_response(301)
+            self.send_header("Location", "https://www.example.ru/mcp/")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(ProbeError) as error:
+            _http_post("http://127.0.0.1:%d/mcp/" % server.server_port, {"X-Remote-Ai-Token": "tok"}, "{}")
+    finally:
+        server.shutdown()
+    assert "https://www.example.ru/mcp/" in str(error.value)
+    assert seen == ["tok"]
+
+
+def test_http_exception_is_probe_error():
+    from http.client import IncompleteRead
+    with pytest.raises(ProbeError):
+        probe(URL, "tok", post=Fake(IncompleteRead(b"")), sleep=lambda s: None)
+
+
+def test_scalar_iblocks_payload():
+    call = rpc({"content": [{"type": "text", "text": "Сайт: x (тестовый)"}, {"type": "text", "text": "5"}]})
+    assert probe(URL, "tok", post=Fake(INIT, call), sleep=lambda s: None).iblocks == []

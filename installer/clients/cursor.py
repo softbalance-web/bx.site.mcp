@@ -20,11 +20,9 @@ def _load(home: Path) -> dict:
     path = _path(home)
     if not path.exists():
         return {"mcpServers": {}}
-    text = path.read_text(encoding="utf-8-sig")
-    if text.strip() == "":
-        return {"mcpServers": {}}
     try:
-        data = json.loads(text)
+        text = path.read_text(encoding="utf-8-sig")
+        data = json.loads(text) if text.strip() != "" else {"mcpServers": {}}
     except ValueError:
         raise ConfigError(f"Не удалось прочитать {path} (ошибка JSON или комментарии). Исправьте файл или добавьте сайт вручную по README.") from None
     if not isinstance(data, dict) or not isinstance(data.setdefault("mcpServers", {}), dict):
@@ -43,6 +41,10 @@ def _save(home: Path, data: dict) -> None:
 def list_sites(home: Path) -> dict[str, str]:
     servers = _load(home)["mcpServers"]
     return {key: str(entry.get("url", "")) for key, entry in servers.items() if _own(entry)}
+
+
+def has_key(home: Path, key: str) -> bool:
+    return key in _load(home)["mcpServers"]
 
 
 def add_site(home: Path, key: str, url: str, env: str) -> None:

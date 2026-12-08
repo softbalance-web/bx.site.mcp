@@ -28,8 +28,24 @@ def cfg(home):
 
 def test_detected(tmp_path, monkeypatch):
     assert not codex.detected(tmp_path)
-    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex" / "skills").mkdir(parents=True)
+    assert not codex.detected(tmp_path)
+    (tmp_path / ".codex" / "config.toml").write_text("", encoding="utf-8")
     assert codex.detected(tmp_path)
+
+
+def test_has_key_any_entry(tmp_path):
+    cfg(tmp_path).parent.mkdir()
+    cfg(tmp_path).write_text(FOREIGN, encoding="utf-8")
+    assert codex.has_key(tmp_path, "figma")
+    assert not codex.has_key(tmp_path, "sbarenda")
+
+
+def test_non_utf8_file_is_config_error(tmp_path):
+    cfg(tmp_path).parent.mkdir()
+    cfg(tmp_path).write_bytes("model = \"\xff\"".encode("latin-1"))
+    with pytest.raises(ConfigError):
+        codex.list_sites(tmp_path)
 
 
 def test_detected_by_command(tmp_path, monkeypatch):

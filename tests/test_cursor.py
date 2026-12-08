@@ -71,3 +71,17 @@ def test_empty_file_treated_as_new(tmp_path):
     mcp(tmp_path).write_text("", encoding="utf-8")
     cursor.add_site(tmp_path, "sbarenda", URL, ENV)
     assert "sbarenda" in json.loads(mcp(tmp_path).read_text(encoding="utf-8"))["mcpServers"]
+
+
+def test_has_key_any_entry(tmp_path):
+    (tmp_path / ".cursor").mkdir()
+    mcp(tmp_path).write_text(json.dumps({"mcpServers": {"figma": {"command": "npx"}}}), encoding="utf-8")
+    assert cursor.has_key(tmp_path, "figma")
+    assert not cursor.has_key(tmp_path, "sbarenda")
+
+
+def test_non_utf8_file_is_config_error(tmp_path):
+    (tmp_path / ".cursor").mkdir()
+    mcp(tmp_path).write_bytes(b'{"a": "\xff"}')
+    with pytest.raises(ConfigError):
+        cursor.list_sites(tmp_path)

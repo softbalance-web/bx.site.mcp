@@ -22,7 +22,7 @@ def _path(home: Path) -> Path:
 
 
 def detected(home: Path) -> bool:
-    return config_dir(home).is_dir() or shutil.which("codex") is not None
+    return _path(home).is_file() or shutil.which("codex") is not None
 
 
 def _load(home: Path) -> tomlkit.TOMLDocument:
@@ -31,7 +31,7 @@ def _load(home: Path) -> tomlkit.TOMLDocument:
         return tomlkit.document()
     try:
         return tomlkit.parse(path.read_text(encoding="utf-8-sig"))
-    except TOMLKitError:
+    except (TOMLKitError, ValueError):
         raise ConfigError(f"Не удалось прочитать {path} (ошибка TOML). Исправьте файл или добавьте сайт вручную по README.") from None
 
 
@@ -53,6 +53,11 @@ def _servers(doc: tomlkit.TOMLDocument, create: bool):
 def list_sites(home: Path) -> dict[str, str]:
     servers = _servers(_load(home), create=False) or {}
     return {str(key): str(entry.get("url", "")) for key, entry in servers.items() if _own(entry)}
+
+
+def has_key(home: Path, key: str) -> bool:
+    servers = _servers(_load(home), create=False) or {}
+    return key in servers
 
 
 def add_site(home: Path, key: str, url: str, env: str) -> None:

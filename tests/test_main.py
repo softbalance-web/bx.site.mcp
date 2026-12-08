@@ -45,6 +45,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(codex.shutil, "which", lambda name: None)
     (tmp_path / ".cursor").mkdir()
     (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex" / "config.toml").write_text("", encoding="utf-8")
     return tmp_path
 
 
@@ -140,9 +141,31 @@ def test_old_config_note(env, monkeypatch):
     assert "SB_REMOTE_AI_CONFIG" in out and "/x/old.json" in out
 
 
-def test_broken_cursor_file_reported(env):
+def test_broken_cursor_file_stops_add(env):
     (env / ".cursor" / "mcp.json").write_text("{broken", encoding="utf-8")
-    code, out, store = run(env, ["sbarenda.ru", "", "", "н"])
+    code, out, store = run(env, ["sbarenda.ru", "", "н"])
     assert "mcp.json" in out
+    assert out.count("mcp.json") <= 2
     assert (env / ".cursor" / "mcp.json").read_text(encoding="utf-8") == "{broken"
-    assert codex.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}
+    assert codex.list_sites(env) == {}
+    assert store.values == {}
+    assert not (env / ".bx-site-mcp" / "sites.json").exists()
+    assert "Готово" not in out
+
+
+def test_foreign_entry_with_same_key_not_overwritten(env):
+    (env / ".cursor" / "mcp.json").write_text('{"mcpServers": {"sbarenda": {"command": "my-own-server"}}}', encoding="utf-8")
+    code, out, store = run(env, ["sbarenda.ru", "", "н"])
+    assert "sbarenda" in out and "другое имя" in out
+    assert json.loads((env / ".cursor" / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]["sbarenda"] == {"command": "my-own-server"}
+    assert store.values == {}
+    assert codex.list_sites(env) == {}
+
+
+def test_os_error_in_client_no_traceback(env, monkeypatch):
+    def boom(*args, **kwargs):
+        raise PermissionError("файл занят")
+    monkeypatch.setattr(codex, "add_site", boom)
+    code, out, store = run(env, ["sbarenda.ru", "", "", "н"])
+    assert code == 0
+    assert "файл занят" in out

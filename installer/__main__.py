@@ -1,6 +1,8 @@
 """Установщик bx.site.mcp: подключает сайты с модулем «СБ: Remote AI» к Cursor и Codex (Windows) или Claude Code (Linux)."""
 import getpass
+import http.client
 import os
+import subprocess
 import re
 import sys
 from pathlib import Path
@@ -23,6 +25,19 @@ class Installer:
         self.probe, self.store, self.windows = probe, store, windows
         self.found = [client for client in clients if client.detected(home)]
         self.changed = False
+        self.reported: set[str] = set()
+
+    def warn(self, text: str) -> None:
+        if text not in self.reported:
+            self.reported.add(text)
+            self.out(f"! {text}")
+
+    def safely(self, action) -> None:
+        """Ошибка файла, реестра или команды клиента — сообщение и возврат в меню, без трассировки."""
+        try:
+            action()
+        except (OSError, ValueError, subprocess.SubprocessError, http.client.HTTPException) as error:
+            self.out(f"! Не получилось: {error}")
 
     def confirm(self, question: str, default: bool) -> bool:
         answer = self.ask(question + (" [Д/н]: " if default else " [д/Н]: ")).strip().lower()
@@ -35,7 +50,7 @@ class Installer:
                 for key, url in client.list_sites(self.home).items():
                     sites.setdefault(key, url)
             except ConfigError as error:
-                self.out(f"! {error}")
+                self.warn(str(error))
         return sites
 
     def add(self) -> None:
@@ -62,6 +77,16 @@ class Installer:
         busy = self.connected().get(key)
         if busy and busy != url and not self.confirm(f"Имя {key} уже занято сайтом {busy}. Заменить?", False):
             return
+        for client in self.found:
+            try:
+                foreign = client.has_key(self.home, key) and key not in client.list_sites(self.home)
+            except ConfigError as error:
+                self.out(f"! {client.NAME}: {error}")
+                self.out("Сайт не подключён: сначала исправьте файл.")
+                return
+            if foreign:
+                self.out(f"! В {client.NAME} уже есть запись {key}, созданная не установщиком. Выберите другое имя.")
+                return
         names = ", ".join(client.NAME for client in self.found)
         if not self.confirm(f"Подключить {info.title} к: {names}?", True):
             return
@@ -133,23 +158,23 @@ class Installer:
         self.out("Нашёл: " + ", ".join(client.NAME for client in self.found))
         if not self.connected():
             while True:
-                self.add()
+                self.safely(self.add)
                 if not self.confirm("Добавить ещё сайт?", False):
                     break
         else:
             while True:
                 choice = self.ask("\n1 — добавить сайт, 2 — удалить сайт, 3 — показать подключённые, 0 — выход: ").strip()
                 if choice == "1":
-                    self.add()
+                    self.safely(self.add)
                 elif choice == "2":
-                    self.remove()
+                    self.safely(self.remove)
                 elif choice == "3":
-                    self.show()
+                    self.safely(self.show)
                 elif choice in ("0", ""):
                     break
-        self.refresh_skills()
+        self.safely(self.refresh_skills)
         self.out("\nПодключённые сайты:")
-        self.show()
+        self.safely(self.show)
         old = os.environ.get("SB_REMOTE_AI_CONFIG", "").strip()
         if old:
             self.out(f"\nНайдена старая настройка SB_REMOTE_AI_CONFIG={old}. Скрипт фото теперь берёт сайты из ~/.bx-site-mcp/sites.json; старый файл (в нём может быть токен) удалите и уберите переменную.")

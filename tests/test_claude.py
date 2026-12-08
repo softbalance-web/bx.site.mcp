@@ -103,3 +103,9 @@ def test_ensure_plugin_warning(monkeypatch):
     monkeypatch.setattr(claude, "run", Run({"claude plugin marketplace list": (0, "[]"), "claude plugin install": (1, "")}))
     warning = claude.ensure_plugin()
     assert "boom" in warning
+
+
+def test_has_key_any_entry(tmp_path):
+    write_claude_json(tmp_path, {"figma": {"command": "npx"}})
+    assert claude.has_key(tmp_path, "figma")
+    assert not claude.has_key(tmp_path, "sbarenda")

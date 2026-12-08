@@ -32,14 +32,21 @@ def _own(entry: object) -> bool:
     return HELPER in str(entry.get("headersHelper", "")) or (isinstance(headers, dict) and "X-Remote-Ai-Token" in headers)
 
 
-def list_sites(home: Path) -> dict[str, str]:
+def _servers(home: Path) -> dict:
     try:
         data = json.loads((home / ".claude.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     servers = data.get("mcpServers") if isinstance(data, dict) else None
-    if not isinstance(servers, dict):
-        return {}
+    return servers if isinstance(servers, dict) else {}
+
+
+def has_key(home: Path, key: str) -> bool:
+    return key in _servers(home)
+
+
+def list_sites(home: Path) -> dict[str, str]:
+    servers = _servers(home)
     return {key: str(entry.get("url", "")) for key, entry in servers.items() if _own(entry)}
 
 

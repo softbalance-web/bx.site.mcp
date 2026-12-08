@@ -27,12 +27,18 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 echo "Скачиваю bx.site.mcp..."
+NEW=$(mktemp -d) || fail "не удалось создать временную папку"
+trap 'rm -rf "$NEW"' EXIT
+# сначала скачать и распаковать во временную папку: при ошибке сети прежняя установка (и mcp-header) остаётся
+curl -fsSL "$REPO_TAR" | tar xz --strip-components=1 -C "$NEW" && [ -f "$NEW/installer/__main__.py" ] || fail "не удалось скачать $REPO_TAR"
 mkdir -p "$TARGET"
 chmod 700 "$TARGET"
 # прошлая версия кода — долой; окружение Python, список сайтов, токены и их копии остаются
 find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .venv ! -name sites.json ! -name env ! -name "*.bak-bx-site-mcp" -exec rm -rf {} +
-curl -fsSL "$REPO_TAR" | tar xz --strip-components=1 -C "$TARGET" || fail "не удалось скачать $REPO_TAR"
+cp -R "$NEW"/. "$TARGET"/
 chmod 700 "$TARGET/bin/mcp-header"
 
 echo "Готовлю Python и зависимости (первый раз — до минуты)..."
+rm -rf "$NEW"
+trap - EXIT
 exec uv run --quiet --no-dev --directory "$TARGET" python -m installer </dev/tty

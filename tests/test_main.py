@@ -54,11 +54,12 @@ def ok_probe(url, token):
     return SiteInfo("sbarenda.ru", True, "1.6.0", ["Блог"])
 
 
-def run(home, answers, probe=ok_probe, store=None, secret=TOKEN):
+def run(home, answers, probe=ok_probe, store=None, secret=TOKEN, deps_calls=None):
     lines = []
     store = store or Store()
+    calls = deps_calls if deps_calls is not None else []
     code = main(home=home, ask=Script(*answers), ask_secret=lambda prompt="": secret, out=lines.append,
-                probe=probe, store=store, clients=[cursor, codex], windows=True)
+                probe=probe, store=store, clients=[cursor, codex], windows=True, ensure_deps=lambda: calls.append(1) or True)
     return code, "\n".join(map(str, lines)), store
 
 
@@ -130,7 +131,7 @@ def test_interrupt(env):
     def stop(prompt=""):
         raise KeyboardInterrupt
     lines = []
-    code = main(home=env, ask=stop, ask_secret=stop, out=lines.append, probe=ok_probe, store=Store(), clients=[cursor, codex], windows=True)
+    code = main(home=env, ask=stop, ask_secret=stop, out=lines.append, probe=ok_probe, store=Store(), clients=[cursor, codex], windows=True, ensure_deps=lambda: True)
     assert code == 130
     assert "Прервано" in "\n".join(lines)
 
@@ -181,9 +182,15 @@ def test_skill_installed_for_every_client_dir(env, monkeypatch):
     (env / ".dsh").mkdir()
     lines = []
     code = main(home=env, ask=Script("sbarenda.ru", "", "", "н"), ask_secret=lambda prompt="": TOKEN, out=lines.append,
-                probe=ok_probe, store=Store(), clients=[cursor, codex, opencode, dsh], windows=True)
+                probe=ok_probe, store=Store(), clients=[cursor, codex, opencode, dsh], windows=True, ensure_deps=lambda: True)
     assert code == 0
     for folder in (env / ".codex" / "skills", env / ".config" / "opencode" / "skills", env / ".dsh" / "skills"):
         assert (folder / "bx-site-publish-article" / "SKILL.md").is_file(), folder
     assert opencode.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}
     assert dsh.list_sites(env) == {"sbarenda": "https://sbarenda.ru/mcp/"}
+
+
+def test_markitdown_checked_every_run(env):
+    calls = []
+    run(env, ["sbarenda.ru", "", "", "н"], deps_calls=calls)
+    assert calls == [1]

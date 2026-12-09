@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Готовит статью к публикации.
 
-Markdown оставляется как есть. Word (.docx) и PDF превращаются в Markdown:
-текст забирается из файла, встроенные фото сохраняются рядом и затем уходят на сайт в медиабиблиотеку.
+Markdown оставляется как есть. Word, PDF, PowerPoint, Excel и HTML переводит в Markdown программа markitdown
+(её ставит установщик bx.site.mcp); встроенные фото сохраняются рядом и затем уходят на сайт в медиабиблиотеку.
+Картинки из PDF markitdown не отдаёт — в выводе предупреждение.
 Оригиналы не переписывает. Печатает путь к новому Markdown.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import io
 import json
 import os
 import re
+import shlex
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -264,121 +269,86 @@ def rewrite(markdown: str, root: Path, account: dict[str, str]) -> tuple[str, li
     return IMAGE_RE.sub(replace, markdown), images
 
 
-def source_markdown(article: Path) -> str:
+CONVERTED = {".docx", ".pdf", ".pptx", ".xlsx", ".html", ".htm"}
+DATA_IMAGE = re.compile(r"!\[([^\]]*)\]\(data:image/([a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]*)\)")
+
+
+def markitdown_command() -> list[str] | None:
+    """Команда markitdown: BX_MARKITDOWN (для тестов), иначе в PATH, иначе ~/.local/bin (там её ставит uv tool)."""
+    custom = os.environ.get("BX_MARKITDOWN", "").strip()
+    if custom:
+        return shlex.split(custom, posix=os.name != "nt")
+    found = shutil.which("markitdown")
+    if found:
+        return [found]
+    local = Path.home() / ".local" / "bin" / ("markitdown.exe" if os.name == "nt" else "markitdown")
+    return [str(local)] if local.is_file() else None
+
+
+def source_markdown(article: Path) -> tuple[str, list[str]]:
+    """Текст статьи в Markdown и предупреждения для автора."""
     suffix = article.suffix.lower()
     if suffix == ".md":
-        return article.read_text(encoding="utf-8")
-    if suffix == ".docx":
-        return docx_to_markdown(article)
-    if suffix == ".pdf":
-        return pdf_to_markdown(article)
+        return article.read_text(encoding="utf-8"), []
     if suffix == ".doc":
         fail("Старый формат .doc не читается. Сохраните документ как .docx.")
-    fail("Нужен файл .md, .docx или .pdf.")
-    return ""
+    if suffix not in CONVERTED:
+        fail("Нужен файл .md, .docx, .pdf, .pptx, .xlsx или .html.")
+    text, warnings = convert(article)
+    if suffix == ".pdf":
+        warnings.append("Картинки из PDF не переносятся (markitdown берёт только текст) — добавьте их в статью вручную.")
+    return text, warnings
+
+
+def convert(article: Path) -> tuple[str, list[str]]:
+    command = markitdown_command()
+    if command is None:
+        fail("Не найден markitdown (перевод документов в Markdown). Запустите установщик bx.site.mcp ещё раз — он его поставит.")
+    try:
+        result = subprocess.run([*command, "--keep-data-uris", str(article)], capture_output=True, timeout=600)
+    except (OSError, subprocess.SubprocessError) as error:
+        fail(f"markitdown не запустился: {error}. Запустите установщик bx.site.mcp ещё раз.")
+    if result.returncode != 0:
+        message = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        fail(f"markitdown не смог прочитать {article.name}: {message[-1] if message else 'ошибка'}")
+    text = result.stdout.decode("utf-8", "replace")
+    text, warnings = save_data_images(text, article)
+    if text.strip() == "":
+        fail(f"В {article.name} нет текста.")
+    return text.strip() + "\n", warnings
+
+
+def save_data_images(text: str, article: Path) -> tuple[str, list[str]]:
+    """Картинки base64 из вывода markitdown → файлы в <имя>.media/ и относительные ссылки (дальше их грузит rewrite)."""
+    warnings: list[str] = []
+    index = 0
+    folder: Path | None = None
+
+    def replace(match: re.Match[str]) -> str:
+        nonlocal index, folder
+        alt, kind = match.group(1), match.group(2).lower()
+        ext = {"jpeg": "jpg", "jpg": "jpg", "png": "png", "webp": "webp", "gif": "gif"}.get(kind)
+        if ext is None:
+            warnings.append(f"Картинка формата {kind} пропущена — добавьте её вручную.")
+            return ""
+        try:
+            data = base64.b64decode(re.sub(r"\s+", "", match.group(3)), validate=True)
+        except ValueError:
+            warnings.append("Повреждённая картинка в документе пропущена.")
+            return ""
+        folder = folder or media_dir(article)
+        index += 1
+        name = f"doc-{index}.{ext}"
+        (folder / name).write_bytes(data)
+        return f"![{alt}]({article.stem}.media/{name})"
+
+    return DATA_IMAGE.sub(replace, text), warnings
 
 
 def media_dir(article: Path) -> Path:
     folder = article.parent / f"{article.stem}.media"
     folder.mkdir(exist_ok=True)
     return folder
-
-
-def docx_to_markdown(article: Path) -> str:
-    try:
-        import mammoth
-    except ImportError:
-        fail("Нужен mammoth: pip install -r requirements.txt")
-    folder = media_dir(article)
-    index = 0
-
-    def convert_image(image: object) -> dict[str, str]:
-        nonlocal index
-        content_type = str(getattr(image, "content_type", "image/png"))
-        ext = content_type.split("/")[-1].lower()
-        if ext in ("x-emf", "x-wmf", "emf", "wmf"):
-            return {}
-        if ext == "jpeg":
-            ext = "jpg"
-        index += 1
-        name = f"word-{index}.{ext}"
-        with image.open() as handle:  # type: ignore[attr-defined]
-            (folder / name).write_bytes(handle.read())
-        return {"src": f"{article.stem}.media/{name}"}
-
-    with article.open("rb") as handle:
-        result = mammoth.convert_to_markdown(handle, convert_image=mammoth.images.img_element(convert_image))
-    text = str(result.value).strip()
-    if text == "":
-        fail(f"В {article.name} нет текста.")
-    return text + "\n"
-
-
-def pdf_to_markdown(article: Path) -> str:
-    try:
-        import pymupdf
-    except ImportError:
-        fail("Нужен pymupdf: pip install -r requirements.txt")
-    folder = media_dir(article)
-    document = pymupdf.open(article)
-    parts: list[str] = []
-    index = 0
-    for page in document:
-        blocks = page.get_text("dict")["blocks"]
-        blocks.sort(key=lambda block: (block["bbox"][1], block["bbox"][0]))
-        for block in blocks:
-            if block.get("type") == 0:
-                paragraph = pdf_paragraph(block)
-                if paragraph:
-                    parts.append(paragraph)
-            elif block.get("type") == 1:
-                saved = save_pdf_image(block, folder, index + 1, article.stem)
-                if saved:
-                    index += 1
-                    parts.append(saved)
-    document.close()
-    text = "\n\n".join(parts).strip()
-    if text == "":
-        fail(f"В {article.name} нет текста и картинок.")
-    return text + "\n"
-
-
-def pdf_paragraph(block: dict) -> str:
-    lines: list[str] = []
-    sizes: list[float] = []
-    for line in block.get("lines", []):
-        pieces: list[str] = []
-        for span in line.get("spans", []):
-            pieces.append(str(span.get("text", "")))
-            sizes.append(float(span.get("size", 0)))
-        line_text = "".join(pieces).strip()
-        if line_text:
-            lines.append(line_text)
-    text = " ".join(lines).strip()
-    if text == "":
-        return ""
-    average = sum(sizes) / len(sizes) if sizes else 0
-    if average >= 16 and len(text) <= 160:
-        return f"## {text}"
-    return text
-
-
-def save_pdf_image(block: dict, folder: Path, index: int, stem: str) -> str:
-    data = block.get("image")
-    if not isinstance(data, (bytes, bytearray)) or len(data) < 4096:
-        return ""
-    width = int(block.get("width") or 0)
-    height = int(block.get("height") or 0)
-    if 0 < width < 64 and 0 < height < 64:
-        return ""
-    ext = str(block.get("ext") or "png").lower()
-    if ext == "jpeg":
-        ext = "jpg"
-    if ext == "gif" or ext not in ("jpg", "png", "webp"):
-        return ""
-    name = f"pdf-{index}.{ext}"
-    (folder / name).write_bytes(bytes(data))
-    return f"![]({stem}.media/{name})"
 
 
 def main() -> None:
@@ -390,7 +360,8 @@ def main() -> None:
     if not article.is_file():
         fail(f"Нет файла {article}")
     account = site_account(load_config(), args.site)
-    text, images = rewrite(source_markdown(article), article.parent, account)
+    source, warnings = source_markdown(article)
+    text, images = rewrite(source, article.parent, account)
     target = article.with_name(f"{article.stem}.cloud.md")
     target.write_text(text, encoding="utf-8")
     print(json.dumps({
@@ -398,6 +369,7 @@ def main() -> None:
         "images": images,
         "site": account.get("answered_site", account["title"]),
         "prod": account.get("answered_prod"),
+        "warnings": warnings,
     }, ensure_ascii=False))
 
 

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from installer import VERSION, registry, secrets, skill
+from installer import VERSION, deps, registry, secrets, skill
 from installer import probe as probe_module
 from installer.clients import for_platform
 from installer.fsutil import ConfigError
@@ -20,9 +20,10 @@ KEY_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 
 
 class Installer:
-    def __init__(self, home, ask, ask_secret, out, probe, store, clients, windows):
+    def __init__(self, home, ask, ask_secret, out, probe, store, clients, windows, ensure_deps):
         self.home, self.ask, self.ask_secret, self.out = home, ask, ask_secret, out
         self.probe, self.store, self.windows = probe, store, windows
+        self.ensure_deps = ensure_deps
         self.found = [client for client in clients if client.detected(home)]
         self.changed = False
         self.reported: set[str] = set()
@@ -161,6 +162,7 @@ class Installer:
             self.out(f"Не нашёл {wanted}. Установите хотя бы один и запустите команду снова.")
             return 1
         self.out("Нашёл: " + ", ".join(client.NAME for client in self.found))
+        self.safely(self.ensure_deps)
         if not self.connected():
             while True:
                 self.safely(self.add)
@@ -192,11 +194,12 @@ class Installer:
 
 
 def main(argv=None, *, home: Path | None = None, ask=input, ask_secret=getpass.getpass, out=print,
-         probe=probe_module.probe, store=None, clients=None, windows: bool | None = None) -> int:
+         probe=probe_module.probe, store=None, clients=None, windows: bool | None = None, ensure_deps=None) -> int:
     home = home or Path.home()
     windows = sys.platform == "win32" if windows is None else windows
     installer = Installer(home, ask, ask_secret, out, probe, store or secrets.store(home),
-                          clients if clients is not None else for_platform(), windows)
+                          clients if clients is not None else for_platform(), windows,
+                          ensure_deps or (lambda: deps.ensure_markitdown(home, out=out)))
     try:
         return installer.run()
     except (KeyboardInterrupt, EOFError):

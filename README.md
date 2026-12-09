@@ -1,6 +1,8 @@
 # bx.site.mcp
 
-Подключает ИИ-агентов к сайтам на 1С-Битрикс с модулем «СБ: Remote AI» (`softbalance.remote.ai` 1.6.0 и новее) и публикует на них статьи: Markdown, Word (`.docx`), PDF. Фото статьи уменьшаются и загружаются в медиабиблиотеку сайта.
+Подключает ИИ-агентов к сайтам на 1С-Битрикс с модулем «СБ: Remote AI» (`softbalance.remote.ai` 1.6.0 и новее) и публикует на них статьи: Markdown, Word (`.docx`), PDF, PowerPoint (`.pptx`), Excel (`.xlsx`), HTML. Документы переводит в Markdown [markitdown](https://github.com/microsoft/markitdown) (Microsoft), фото статьи уменьшаются и загружаются в медиабиблиотеку сайта.
+
+**Картинки из PDF не переносятся** — markitdown берёт из PDF только текст; агент предупредит, картинки добавьте вручную. В таблицах из Word markitdown ставит пустую строку заголовка.
 
 ## Установка — одна команда
 
@@ -20,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/in
 
 Установщик спросит адрес сайта и токен (токен при вводе не виден), проверит его на сайте и покажет: «Сайт: example.ru (боевой), инфоблоки: Блог». Можно сразу добавить несколько сайтов. Установщик сам находит клиенты на компьютере и подключает сайт к каждому. В конце перезапустите их (Windows) или откройте новую сессию (Linux).
 
-Права администратора, вход в GitHub и отдельная установка Python не нужны: установщик сам ставит [uv](https://docs.astral.sh/uv/), а uv — Python.
+Права администратора, вход в GitHub и отдельная установка Python не нужны: установщик сам ставит [uv](https://docs.astral.sh/uv/), а uv — Python. При каждом запуске установщик проверяет, есть ли в системе команда `markitdown`, и при необходимости ставит её (`uv tool install "markitdown[docx,pdf,pptx,xlsx]"`, в `~/.local/bin`); без неё публикуется только Markdown.
 
 ## Добавить, удалить, обновить
 
@@ -49,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/in
 
 ## Публикация статьи
 
-Попросите агента: «опубликуй статью `article.docx` в блог на example.ru». Навык `bx-site-publish-article` переведёт файл в Markdown, загрузит фото скриптом `scripts/prepare_article.py` и создаст элемент инфоблока через MCP сайта.
+Попросите агента: «опубликуй статью `article.docx` в блог на example.ru». Навык `bx-site-publish-article` переведёт файл в Markdown (markitdown), загрузит фото скриптом `scripts/prepare_article.py` и создаст элемент инфоблока через MCP сайта.
 
 ## Если вы ставили прежнюю версию
 
@@ -107,7 +109,7 @@ Codex молча пропускает ключ с опечаткой. После
 
 ### Скрипт фото без установщика
 
-Python 3.11+, зависимости — `pip install Pillow mammoth pymupdf`. Настройки — JSON, путь к нему в переменной `SB_REMOTE_AI_CONFIG` (без неё — `~/.bx-site-mcp/sites.json`):
+Python 3.11+, зависимости — `pip install Pillow` и команда `markitdown` (`pip install "markitdown[docx,pdf,pptx,xlsx]"` или `uv tool install …`). Настройки — JSON, путь к нему в переменной `SB_REMOTE_AI_CONFIG` (без неё — `~/.bx-site-mcp/sites.json`):
 
 ```json
 {"sites": {"example": {"title": "example.ru", "uploadUrl": "https://example.ru/mcp/upload/", "tokenEnv": "SB_RA_TOKEN_EXAMPLE"}}}

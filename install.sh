@@ -20,9 +20,27 @@ fi
 
 PATH="$HOME/.local/bin:$PATH"
 export PATH
+install_uv_from_github() {
+    # официальный архив релиза astral-sh/uv с GitHub — если astral.sh недоступен
+    case "$(uname -m)" in
+        x86_64|amd64) arch=x86_64 ;;
+        aarch64|arm64) arch=aarch64 ;;
+        *) return 1 ;;
+    esac
+    name="uv-$arch-unknown-linux-gnu"
+    mkdir -p "$HOME/.local/bin"
+    tmp_uv=$(mktemp -d) || return 1
+    curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/$name.tar.gz" | tar xz -C "$tmp_uv" \
+        && cp "$tmp_uv/$name/uv" "$tmp_uv/$name/uvx" "$HOME/.local/bin/"
+    status=$?
+    rm -rf "$tmp_uv"
+    return $status
+}
+
 if ! command -v uv >/dev/null 2>&1; then
     echo "Ставлю uv (загрузчик Python, без sudo)..."
-    curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null || fail "uv не установился: https://docs.astral.sh/uv/getting-started/installation/"
+    curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1 || install_uv_from_github \
+        || fail "uv не установился: https://docs.astral.sh/uv/getting-started/installation/"
     command -v uv >/dev/null 2>&1 || fail "uv не найден в ~/.local/bin"
 fi
 

@@ -13,19 +13,51 @@
     $repo = 'https://github.com/softbalance-web/bx.site.mcp/archive/refs/heads/main.zip'
     $target = Join-Path $HOME '.bx-site-mcp'
 
-    function Update-PathFromRegistry {
-        $user = [Environment]::GetEnvironmentVariable('Path', 'User')
-        $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
-        $env:Path = (@($machine, $user, (Join-Path $HOME '.local\bin')) | Where-Object { $_ }) -join ';'
+    $bin = Join-Path $HOME '.local\bin'
+
+    function Add-BinToPath {
+        # в текущее окно — в начало PATH (остальные записи окна не трогаем); пользователю — навсегда, если ещё нет
+        if (-not (($env:Path -split ';') -contains $bin)) { $env:Path = $bin + ';' + $env:Path }
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        if (-not (($userPath -split ';') -contains $bin)) {
+            [Environment]::SetEnvironmentVariable('Path', ((@($userPath, $bin) | Where-Object { $_ }) -join ';'), 'User')
+        }
+    }
+
+    function Install-UvFromGitHub {
+        # официальный архив релиза astral-sh/uv с GitHub: работает, даже если astral.sh недоступен
+        $arch = 'x86_64'
+        if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $arch = 'aarch64' }
+        elseif (-not [Environment]::Is64BitOperatingSystem) { $arch = 'i686' }
+        $url = "https://github.com/astral-sh/uv/releases/latest/download/uv-$arch-pc-windows-msvc.zip"
+        $tmpUv = Join-Path ([IO.Path]::GetTempPath()) ('bx-site-uv-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmpUv | Out-Null
+        try {
+            $zipUv = Join-Path $tmpUv 'uv.zip'
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zipUv
+            Expand-Archive -Path $zipUv -DestinationPath $tmpUv -Force
+            New-Item -ItemType Directory -Path $bin -Force | Out-Null
+            Get-ChildItem -Path $tmpUv -Recurse -Include 'uv.exe', 'uvx.exe', 'uvw.exe' | Copy-Item -Destination $bin -Force
+        }
+        finally {
+            Remove-Item -Recurse -Force $tmpUv -ErrorAction SilentlyContinue
+        }
     }
 
     try {
+        Add-BinToPath
         if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
             Write-Host 'Ставлю uv (загрузчик Python, без прав администратора)...'
-            powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://astral.sh/uv/install.ps1 | iex'
-            Update-PathFromRegistry
+            try {
+                Install-UvFromGitHub
+            }
+            catch {
+                Write-Host ('С GitHub не скачалось (' + $_.Exception.Message + '), пробую установщик astral.sh...')
+                # отдельный процесс PowerShell 5.1: TLS 1.2 включаем и в нём
+                powershell -NoProfile -ExecutionPolicy Bypass -Command '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://astral.sh/uv/install.ps1 | iex'
+            }
             if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-                throw 'uv не установился. Поставьте его вручную: https://docs.astral.sh/uv/getting-started/installation/ и запустите команду снова.'
+                throw 'uv не установился. Поставьте его вручную (например, winget install --id=astral-sh.uv -e) и запустите команду снова.'
             }
         }
 

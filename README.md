@@ -51,7 +51,18 @@ curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/in
 
 ## Публикация статьи
 
-Попросите агента: «опубликуй статью `article.docx` в блог на example.ru». Навык `bx-site-publish-article` переведёт файл в Markdown (markitdown), загрузит фото скриптом `scripts/prepare_article.py` и создаст элемент инфоблока через MCP сайта.
+Навык `bx-site-publish-article` переведёт файл в Markdown (markitdown), загрузит фото скриптом `scripts/prepare_article.py`, создаст элемент инфоблока через MCP сайта и сверит, что все фото дошли.
+
+**Вызывайте навык явно.** Если просто написать «опубликуй статью», модель сама решает, открыть ли навык, и иногда читает документ сама — тогда на сайт уходит только текст, без фото. Явный вызов гарантирует, что правила навыка у модели перед глазами:
+
+| Клиент | Как написать |
+|---|---|
+| Claude Code | `/bx-site-mcp:publish-article article.docx на example.ru` |
+| Codex | `$bx-site-publish-article article.docx на example.ru` (или выбрать в `/skills`) |
+| Cursor | `/bx-site-publish-article article.docx на example.ru` |
+| OpenCode, DeepSeek Harness | `используй навык bx-site-publish-article: опубликуй article.docx на example.ru` (вызова через `/` у навыков нет) |
+
+Тот же список установщик печатает в конце. Страховка на случай, если навык всё же не вызвали или шаг пропущен: скрипт пишет в ответе `imageCount` и обязательный следующий шаг (`next`), а сайт (модуль 1.8.4+) в ответе на запись — `detailImages` и предупреждение, если в статье нет ни одной картинки.
 
 ## Если вы ставили прежнюю версию
 

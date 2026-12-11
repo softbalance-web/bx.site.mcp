@@ -364,13 +364,35 @@ def main() -> None:
     text, images = rewrite(source, article.parent, account)
     target = article.with_name(f"{article.stem}.cloud.md")
     target.write_text(text, encoding="utf-8")
+    count = image_count(text)
     print(json.dumps({
         "markdown": str(target),
         "images": images,
+        "imageCount": count,
         "site": account.get("answered_site", account["title"]),
         "prod": account.get("answered_prod"),
         "warnings": warnings,
+        "next": next_step(target, count),
     }, ensure_ascii=False))
+
+
+def image_count(text: str) -> int:
+    """Картинки Markdown в готовом тексте: столько же должно оказаться в статье на сайте."""
+    return len(IMAGE_RE.findall(text))
+
+
+def next_step(target: Path, count: int) -> str:
+    """Обязательный следующий шаг для агента: модели читают вывод скрипта внимательнее, чем навык."""
+    photos = (
+        f"Картинок в тексте: {count} — все обязательны, ни одну не убирать и не заменять описанием. "
+        f"После записи проверь, что картинок в статье на сайте столько же ({count}); меньше — обнови статью полным текстом файла."
+        if count
+        else "Картинок в статье нет."
+    )
+    return (
+        f"Отправь на сайт полный текст файла {target.name} без сокращений и правок "
+        f"(detailText, detailTextType=md; для существующей статьи — DETAIL_TEXT и DETAIL_TEXT_TYPE=md). {photos}"
+    )
 
 
 if __name__ == "__main__":

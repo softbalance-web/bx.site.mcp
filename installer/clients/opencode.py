@@ -14,6 +14,8 @@ from pathlib import Path
 from installer.fsutil import ConfigError, write_atomic
 
 NAME = "OpenCode"
+# Как явно вызвать навык публикации (итог установщика, README).
+PUBLISH = "используй навык bx-site-publish-article: опубликуй статья.docx на <сайт>"
 HEADER = "X-Remote-Ai-Token"
 WINDOWS = sys.platform == "win32"
 

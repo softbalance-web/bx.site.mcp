@@ -13,6 +13,8 @@ from pathlib import Path
 from installer.fsutil import ConfigError
 
 NAME = "Claude Code"
+# Как явно вызвать навык публикации (итог установщика, README).
+PUBLISH = "/bx-site-mcp:publish-article статья.docx на <сайт>"
 HELPER = ".bx-site-mcp/bin/mcp-header"
 REPO = "softbalance-web/bx.site.mcp"
 MARKET = "softbalance"

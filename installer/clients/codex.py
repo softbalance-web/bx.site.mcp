@@ -9,6 +9,8 @@ from tomlkit.exceptions import TOMLKitError
 from installer.fsutil import ConfigError, write_atomic
 
 NAME = "Codex"
+# Как явно вызвать навык публикации (итог установщика, README).
+PUBLISH = "$bx-site-publish-article статья.docx на <сайт>"
 HEADER = "X-Remote-Ai-Token"
 
 

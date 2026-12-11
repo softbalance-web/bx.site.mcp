@@ -77,6 +77,7 @@ def test_add_site_full(env):
     assert sites["sbarenda"]["tokenEnv"] == "SB_RA_TOKEN_SBARENDA"
     assert (env / ".codex" / "skills" / "bx-site-publish-article" / "SKILL.md").is_file()
     assert "боевой" in out and "Блог" in out and "Перезапустите" in out
+    assert "Cursor: /bx-site-publish-article" in out and "Codex: $bx-site-publish-article" in out
     assert TOKEN not in out
     assert TOKEN not in files_text(env)
 

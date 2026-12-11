@@ -5,6 +5,8 @@ from pathlib import Path
 from installer.fsutil import ConfigError, write_atomic
 
 NAME = "Cursor"
+# Как явно вызвать навык публикации (итог установщика, README).
+PUBLISH = "/bx-site-publish-article статья.docx на <сайт>"
 HEADER = "X-Remote-Ai-Token"
 
 

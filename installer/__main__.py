@@ -135,6 +135,13 @@ class Installer:
             title = titles.get(key, {}).get("title", "")
             self.out(f"  {key} — {title or url} ({url}) → {names}")
 
+
+    def publish_hint(self) -> None:
+        lines = _publish_lines(self.found)
+        if lines:
+            self.out("\nПубликация статьи с фото — вызывайте навык явно, иначе модель может отправить только текст:")
+            for line in lines:
+                self.out(line)
     def refresh_skills(self) -> None:
         if not self.connected():
             return
@@ -185,12 +192,23 @@ class Installer:
         old = os.environ.get("SB_REMOTE_AI_CONFIG", "").strip()
         if old:
             self.out(f"\nНайдена старая настройка SB_REMOTE_AI_CONFIG={old}. Скрипт фото теперь берёт сайты из ~/.bx-site-mcp/sites.json; старый файл (в нём может быть токен) удалите и уберите переменную.")
+        self.publish_hint()
         if self.windows:
             names = " и ".join(client.NAME for client in self.found)
             self.out(f"\nПерезапустите {names} (и окна терминала), чтобы они увидели токен.")
         else:
             self.out("\nОткройте новую сессию Claude Code — сайты появятся в ней.")
         return 0
+
+
+def _publish_lines(found) -> list[str]:
+    """Явный вызов навыка в каждом клиенте: без него модель может опубликовать текст без фото."""
+    lines = []
+    for client in found:
+        hint = getattr(client, "PUBLISH", "")
+        if hint:
+            lines.append(f"  {client.NAME}: {hint}")
+    return lines
 
 
 def main(argv=None, *, home: Path | None = None, ask=input, ask_secret=getpass.getpass, out=print,

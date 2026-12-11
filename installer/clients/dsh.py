@@ -15,6 +15,8 @@ from ruamel.yaml.error import YAMLError
 from installer.fsutil import ConfigError, write_atomic
 
 NAME = "DeepSeek Harness"
+# Как явно вызвать навык публикации (итог установщика, README).
+PUBLISH = "используй навык bx-site-publish-article: опубликуй статья.docx на <сайт>"
 CLIENT = "@deepseek-ai/dsh-mcp-client"
 PREFIX = "bx-site-"
 

@@ -124,3 +124,25 @@ def test_empty_conversion(tmp_path, stub):
     result = run(tmp_path, article, stub[0], fake_markitdown(tmp_path, "  \n"))
     assert result.returncode != 0
     assert "нет текста" in result.stderr
+
+
+def test_image_count_and_next_step(tmp_path, stub):
+    article = tmp_path / "a.docx"
+    article.write_bytes(b"x")
+    data = png()
+    output = f"Текст\n\n![один](data:image/png;base64,{data})\n\n![два](data:image/png;base64,{data})\n"
+    result = run(tmp_path, article, stub[0], fake_markitdown(tmp_path, output))
+    assert result.returncode == 0, result.stderr
+    answer = json.loads(result.stdout)
+    assert answer["imageCount"] == 2
+    assert "Картинок в тексте: 2" in answer["next"] and "a.cloud.md" in answer["next"]
+
+
+def test_next_step_without_images(tmp_path, stub):
+    article = tmp_path / "a.docx"
+    article.write_bytes(b"x")
+    result = run(tmp_path, article, stub[0], fake_markitdown(tmp_path, "Только текст\n"))
+    assert result.returncode == 0, result.stderr
+    answer = json.loads(result.stdout)
+    assert answer["imageCount"] == 0
+    assert "Картинок в статье нет" in answer["next"]

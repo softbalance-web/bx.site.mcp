@@ -24,6 +24,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from article_parts import split_article
+
 MAX_SIDE = 2000
 TARGET_BYTES = 2_000_000
 # Модуль сайта пропускает 12 загрузок в минуту с IP: при 429 ждём Retry-After (или RETRY_WAIT) и повторяем
@@ -362,17 +364,24 @@ def main() -> None:
     account = site_account(load_config(), args.site)
     source, warnings = source_markdown(article)
     text, images = rewrite(source, article.parent, account)
+    parts = split_article(text)
     target = article.with_name(f"{article.stem}.cloud.md")
-    target.write_text(text, encoding="utf-8")
-    count = image_count(text)
+    target.write_text(parts.text, encoding="utf-8")
+    full = article.with_name(f"{article.stem}.cloud.full.md")
+    full.write_text(parts.full_text, encoding="utf-8")
+    count = image_count(parts.text)
     print(json.dumps({
         "markdown": str(target),
         "images": images,
         "imageCount": count,
         "site": account.get("answered_site", account["title"]),
         "prod": account.get("answered_prod"),
-        "warnings": warnings,
-        "next": next_step(target, count),
+        "warnings": warnings + parts.warnings,
+        "faq": parts.faq,
+        "seo": parts.seo,
+        "name": parts.name,
+        "fullMarkdown": str(full),
+        "next": next_step(target, count, parts, full),
     }, ensure_ascii=False))
 
 
@@ -381,7 +390,7 @@ def image_count(text: str) -> int:
     return len(IMAGE_RE.findall(text))
 
 
-def next_step(target: Path, count: int) -> str:
+def next_step(target: Path, count: int, parts, full: Path) -> str:
     """Обязательный следующий шаг для агента: модели читают вывод скрипта внимательнее, чем навык."""
     photos = (
         f"Картинок в тексте: {count} — все обязательны, ни одну не убирать и не заменять описанием. "
@@ -389,9 +398,18 @@ def next_step(target: Path, count: int) -> str:
         if count
         else "Картинок в статье нет."
     )
+    extra = (
+        " Передай `faq` и `seo` из этого вывода как есть (пустой `faq` не передавай); `name` — в `NAME` "
+        "(создание: параметр `name`, обновление: `fields.NAME`). При обновлении не передавай "
+        "`DETAIL_PICTURE`/`PREVIEW_PICTURE`, если пользователь прямо не просил сменить обложку."
+    )
+    if parts.faq:
+        extra += (
+            f" Если в ответе сайта нет строки `FAQ: записано` — обнови `DETAIL_TEXT` полным текстом файла {full.name}."
+        )
     return (
         f"Отправь на сайт полный текст файла {target.name} без сокращений и правок "
-        f"(detailText, detailTextType=md; для существующей статьи — DETAIL_TEXT и DETAIL_TEXT_TYPE=md). {photos}"
+        f"(detailText, detailTextType=md; для существующей статьи — DETAIL_TEXT и DETAIL_TEXT_TYPE=md). {photos}{extra}"
     )
 
 

@@ -68,3 +68,14 @@ def test_legacy_suite():
     """Прежние проверки скрипта (заглушка /mcp/upload/), формат ok / not ok."""
     result = subprocess.run([sys.executable, "-I", "tests/check_prepare_article.py"], cwd=SCRIPT.parent, capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+
+
+def test_output_has_faq_seo_name(tmp_path):
+    home, article = make(tmp_path, "SB_RA_TOKEN_S=t")
+    article.write_text("# Заголовок\n\nТекст.\n\n## FAQ\n\n### Вопрос?\n\nДа, можно.\n\n## SEO\n\nTitle: Т\n", encoding="utf-8")
+    out = json.loads(run(home, article).stdout)
+    assert out["name"] == "Заголовок" and out["seo"] == {"title": "Т"}
+    assert out["faq"] == [{"question": "Вопрос?", "answer": "Да, можно."}]
+    assert "Вопрос?" not in Path(out["markdown"]).read_text(encoding="utf-8")
+    assert "Вопрос?" in Path(out["fullMarkdown"]).read_text(encoding="utf-8")
+    assert "faq" in out["next"] and "seo" in out["next"]

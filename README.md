@@ -64,6 +64,10 @@ curl -fsSL https://raw.githubusercontent.com/softbalance-web/bx.site.mcp/main/in
 
 Тот же список установщик печатает в конце. Страховка на случай, если навык всё же не вызвали или шаг пропущен: скрипт пишет в ответе `imageCount` и обязательный следующий шаг (`next`), а сайт (модуль `softbalance.remote.ai` 1.8.4+) в ответе на запись сообщает, сколько картинок в тексте статьи, и предупреждает, если их нет ни одной.
 
+### FAQ, SEO и название
+
+Разделы `## FAQ` (вопросы `###`, ответы под ними) и `## SEO` (`Title:`, `Description:`, `Keywords:`, `H1:`) в конце документа скрипт выносит из текста и печатает в JSON как `faq` и `seo`; заголовок статьи — `name`. Агент передаёт их в MCP сайта (`faq`, `seo`, `name` / `fields.NAME`). Модуль `softbalance.remote.ai` 1.9.0+ записывает FAQ в свойство и отвечает строкой `FAQ: записано`; на старом модуле FAQ уходит текстом статьи через `<имя>.cloud.full.md`. При обновлении статьи обложка (`DETAIL_PICTURE`, `PREVIEW_PICTURE`) не передаётся, если не просили её сменить. Google Docs: «Файл → Скачать → Microsoft Word (.docx)».
+
 ## Если вы ставили прежнюю версию
 
 Плагин `softbalance-remote-ai` из репозитория правил больше не обновляется. Отключите его (Claude Code: `claude plugin disable softbalance-remote-ai@softbalance-local`) и запустите установщик. Переменную `SB_REMOTE_AI_CONFIG` и её файл (в нём мог быть токен) после установки можно удалить: скрипт фото берёт сайты из `~/.bx-site-mcp/sites.json`.

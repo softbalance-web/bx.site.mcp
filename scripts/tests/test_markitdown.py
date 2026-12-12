@@ -77,7 +77,7 @@ def test_docx_images_from_data_uris(tmp_path, stub):
     assert result.returncode == 0, result.stderr
     assert json.loads((tmp_path / "md-args.json").read_text()) == ["--keep-data-uris", str(article)]
     text = (tmp_path / "статья.cloud.md").read_text(encoding="utf-8")
-    assert "# Заголовок" in text
+    assert "# Заголовок" not in text  # H1 уходит в name
     assert "![схема](https://example.test/u/1.png)" in text
     assert "data:image" not in text
     assert len(seen) == 1

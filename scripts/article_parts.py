@@ -229,9 +229,11 @@ def split_article(markdown: str) -> Parts:
     seo: dict[str, str] = {}
     name = ""
 
-    # H1: первый `# …` до первого абзаца
+    # H1: первый `# …` до первого абзаца (абзацы только из картинок, например обложка, не считаются)
     for i, b in enumerate(blocks):
         if not b.is_heading:
+            if re.fullmatch(r"(?:!\[[^\]]*\]\([^)]*\)\s*)+", b.text.strip()):
+                continue
             break
         if b.level == 1:
             name = b.title() or ""

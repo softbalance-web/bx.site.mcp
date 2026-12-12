@@ -93,3 +93,17 @@ def test_no_faq_seo(tmp_path):
     out = json.loads(run(home, article).stdout)
     assert out["faq"] == [] and out["seo"] == {}
     assert "FAQ: записано" not in out["next"]
+
+
+def test_next_no_empty_name_without_h1(tmp_path):
+    home, article = make(tmp_path, "SB_RA_TOKEN_S=t")
+    out = json.loads(run(home, article).stdout)
+    assert out["name"] == ""
+    assert "`name` — в `NAME`" not in out["next"] and "name` пуст" in out["next"]
+
+
+def test_next_sends_name_with_h1(tmp_path):
+    home, article = make(tmp_path, "SB_RA_TOKEN_S=t")
+    article.write_text("# Заг\n\nТекст.\n", encoding="utf-8")
+    out = json.loads(run(home, article).stdout)
+    assert "`name` — в `NAME`" in out["next"]

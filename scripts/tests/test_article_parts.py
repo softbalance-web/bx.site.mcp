@@ -196,3 +196,8 @@ def test_headed_single_key_is_cut():
 def test_h1_only_exact():
     p = split_article("# Заголовок\n\nАбзац 1.\n\n## Раздел\n\nАбзац 2.\n")
     assert p.text == p.full_text == "Абзац 1.\n\n## Раздел\n\nАбзац 2.\n"
+
+
+def test_h1_after_leading_cover_image():
+    p = split_article("![обложка](https://x/c.jpg)\n\n# Заголовок\n\nТекст.\n")
+    assert p.name == "Заголовок" and "# Заголовок" not in p.text and "![обложка]" in p.text

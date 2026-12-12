@@ -161,3 +161,38 @@ def test_plain_article_unchanged():
     p = split_article(src)
     assert p.text == src and p.full_text == src and p.faq == [] and p.seo == {} and p.name == ""
     assert p.warnings == []
+
+
+def test_h1_trailing_hash_kept():
+    p = split_article("# Язык C#\n\nТекст.\n\n## C#\n\nЕщё.\n")
+    assert p.name == "Язык C#"
+    assert "## C#" in p.text
+
+
+def test_heading_closing_hashes_stripped():
+    assert split_article("# Заголовок #\n\nТекст.\n").name == "Заголовок"
+
+
+def test_crlf_input():
+    src = "# Тема\r\n\r\nТекст.\r\n\r\n## FAQ\r\n\r\n### Q?\r\n\r\nA.\r\n\r\n## SEO\r\n\r\nTitle: Т\r\n\r\nDescription: Д\r\n"
+    p = split_article(src)
+    assert p.name == "Тема" and p.faq == [{"question": "Q?", "answer": "A."}]
+    assert p.seo == {"title": "Т", "description": "Д"}
+    assert "\r" not in p.text and "\r" not in p.full_text
+    assert p.text == "Текст.\n"
+
+
+def test_headless_single_key_stays_in_text():
+    src = "Текст.\n\nОписание: просто фраза в конце.\n"
+    p = split_article(src)
+    assert p.seo == {} and p.text == src and p.warnings == []
+
+
+def test_headed_single_key_is_cut():
+    p = split_article("Текст.\n\n## SEO\n\nTitle: Т\n")
+    assert p.seo == {"title": "Т"} and p.text == "Текст.\n"
+
+
+def test_h1_only_exact():
+    p = split_article("# Заголовок\n\nАбзац 1.\n\n## Раздел\n\nАбзац 2.\n")
+    assert p.text == p.full_text == "Абзац 1.\n\n## Раздел\n\nАбзац 2.\n"

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 FAQ_WARNING = "Раздел FAQ найден, но не разобран на пары вопрос — ответ: проверьте оформление в документе."
 
-_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+_HEADING = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _BOLD = r"(?:\*\*|__)"
 _DASHES = "\\-\u2010\u2011\u2012\u2013\u2014\u2015"
@@ -140,6 +140,10 @@ def _headless_start(blocks: list[_Block], end: int, floor: int) -> int:
     return s
 
 
+def _count_entries(blocks: list[_Block]) -> int:
+    return sum(len(_seo_entries(b)) for b in blocks)
+
+
 # ---------- FAQ ----------
 
 def _strip_images(text: str) -> tuple[str, int]:
@@ -217,6 +221,7 @@ def _parse_faq(blocks: list[_Block]) -> tuple[list[dict[str, str]], int] | None:
 # ---------- главная функция ----------
 
 def split_article(markdown: str) -> Parts:
+    markdown = markdown.replace("\r\n", "\n").replace("\r", "\n")
     blocks = _blocks(markdown)
     drop_both: set[int] = set()
     drop_text: set[int] = set()
@@ -271,14 +276,14 @@ def split_article(markdown: str) -> Parts:
     else:
         floor = (faq_idx + 1) if faq_idx is not None else 0
         s = _headless_start(blocks, len(blocks), floor)
-        if s < len(blocks):
+        if s < len(blocks) and _count_entries(blocks[s:]) >= 2:
             for b in blocks[s:]:
                 take_seo(_seo_entries(b))
             drop_both.update(range(s, len(blocks)))
             seo_start = s
         if faq_idx is not None:
             s = _headless_start(blocks, faq_idx, 0)
-            if s < faq_idx:
+            if s < faq_idx and _count_entries(blocks[s:faq_idx]) >= 2:
                 for b in blocks[s:faq_idx]:
                     take_seo(_seo_entries(b))
                 drop_both.update(range(s, faq_idx))

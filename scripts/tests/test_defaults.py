@@ -79,3 +79,17 @@ def test_output_has_faq_seo_name(tmp_path):
     assert "Вопрос?" not in Path(out["markdown"]).read_text(encoding="utf-8")
     assert "Вопрос?" in Path(out["fullMarkdown"]).read_text(encoding="utf-8")
     assert "faq" in out["next"] and "seo" in out["next"]
+
+
+def test_next_mentions_fallback_when_faq(tmp_path):
+    home, article = make(tmp_path, "SB_RA_TOKEN_S=t")
+    article.write_text("# З\n\nТекст.\n\n## FAQ\n\n### Вопрос?\n\nДа, можно.\n", encoding="utf-8")
+    out = json.loads(run(home, article).stdout)
+    assert "FAQ: записано" in out["next"] and ".cloud.full.md" in out["next"]
+
+
+def test_no_faq_seo(tmp_path):
+    home, article = make(tmp_path, "SB_RA_TOKEN_S=t")
+    out = json.loads(run(home, article).stdout)
+    assert out["faq"] == [] and out["seo"] == {}
+    assert "FAQ: записано" not in out["next"]

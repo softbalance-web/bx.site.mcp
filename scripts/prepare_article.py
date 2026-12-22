@@ -5,6 +5,7 @@ Markdown оставляется как есть. Word, PDF, PowerPoint, Excel и
 (её ставит установщик bx.site.mcp); встроенные фото сохраняются рядом и затем уходят на сайт в медиабиблиотеку.
 Картинки из PDF markitdown не отдаёт — в выводе предупреждение.
 Оригиналы не переписывает. Печатает путь к новому Markdown.
+С --draft только готовит <имя>.draft.md для правки автором (фото уже на сайте) и ничего не публикует.
 """
 
 from __future__ import annotations
@@ -356,6 +357,8 @@ def media_dir(article: Path) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--site", required=True, help="Ключ сайта (имя MCP-записи), например sbarenda")
+    parser.add_argument("--draft", action="store_true",
+                        help="Только подготовить Markdown для правки: фото загрузить, файл <имя>.draft.md отдать автору, не публиковать")
     parser.add_argument("article", type=Path)
     args = parser.parse_args()
     article = args.article.resolve()
@@ -364,6 +367,9 @@ def main() -> None:
     account = site_account(load_config(), args.site)
     source, warnings = source_markdown(article)
     text, images = rewrite(source, article.parent, account)
+    if args.draft:
+        write_draft(article, text, images, warnings, account)
+        return
     parts = split_article(text)
     target = article.with_name(f"{article.stem}.cloud.md")
     target.write_text(parts.text, encoding="utf-8")
@@ -383,6 +389,47 @@ def main() -> None:
         "fullMarkdown": str(full),
         "next": next_step(target, count, parts, full),
     }, ensure_ascii=False))
+
+
+def write_draft(article: Path, text: str, images: list[dict[str, str]], warnings: list[str], account: dict) -> None:
+    """Черновик для правки автором: весь текст (заголовок, FAQ, SEO — как в документе), фото уже на сайте.
+
+    Ничего не публикует. Позже этот же файл публикуется обычным запуском скрипта (без --draft):
+    ссылки https скрипт не трогает, разделы FAQ и SEO разберёт тогда.
+    """
+    target = article.with_name(f"{article.stem}.draft.md")
+    target.write_text(text, encoding="utf-8")
+    parts = split_article(text)
+    count = image_count(text)
+    print(json.dumps({
+        "draft": str(target),
+        "images": images,
+        "imageCount": count,
+        "site": account.get("answered_site", account["title"]),
+        "prod": account.get("answered_prod"),
+        "warnings": warnings + parts.warnings,
+        "name": parts.name,
+        "faqCount": len(parts.faq),
+        "seo": parts.seo,
+        "next": draft_step(target, count),
+    }, ensure_ascii=False))
+
+
+def draft_step(target: Path, count: int) -> str:
+    """Что сказать автору после черновика: модели читают вывод скрипта внимательнее, чем навык."""
+    photos = (
+        f"Фото ({count}) уже загружены в медиабиблиотеку сайта, в файле — их ссылки; ссылки не менять, "
+        "иначе фото не найдутся. Подпись под фото: ![описание для поиска](ссылка \"Подпись под фото\") — "
+        "описание в квадратных скобках (alt), подпись в кавычках (title). "
+        if count
+        else "Фото в статье нет. "
+    )
+    return (
+        f"НЕ публикуй статью на сайт. Отдай автору файл {target} (путь и, если клиент умеет, ссылку на файл) "
+        "и перечисли кратко, что можно поправить: заголовок статьи — строка `# …`, подзаголовки — `## …`, "
+        f"разделы `## FAQ` и `## SEO` в конце. {photos}"
+        f"Когда автор попросит опубликовать — запусти скрипт без --draft на файле {target.name} и публикуй как обычно."
+    )
 
 
 def image_count(text: str) -> int:

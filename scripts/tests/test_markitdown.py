@@ -55,7 +55,7 @@ def fake_markitdown(tmp_path: Path, output: str, code: int = 0) -> Path:
     return exe
 
 
-def run(tmp_path, article: Path, upload: str, markitdown: Path | None):
+def run(tmp_path, article: Path, upload: str, markitdown: Path | None, *extra: str):
     home = tmp_path / "home"
     (home / ".bx-site-mcp").mkdir(parents=True, exist_ok=True)
     (home / ".bx-site-mcp" / "sites.json").write_text(json.dumps({"sites": {"s": {"title": "S", "uploadUrl": upload, "tokenEnv": "SB_RA_TOKEN_S"}}}), encoding="utf-8")
@@ -65,7 +65,7 @@ def run(tmp_path, article: Path, upload: str, markitdown: Path | None):
         env["BX_MARKITDOWN"] = f"{sys.executable} {markitdown}"
     else:
         env["BX_MARKITDOWN"] = str(tmp_path / "no-such-markitdown")
-    return subprocess.run([sys.executable, str(SCRIPT), "--site", "s", str(article)], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run([sys.executable, str(SCRIPT), "--site", "s", *extra, str(article)], env=env, capture_output=True, text=True, timeout=60)
 
 
 def test_docx_images_from_data_uris(tmp_path, stub):
@@ -146,3 +146,63 @@ def test_next_step_without_images(tmp_path, stub):
     answer = json.loads(result.stdout)
     assert answer["imageCount"] == 0
     assert "Картинок в статье нет" in answer["next"]
+
+
+DRAFT_DOC = (
+    "# Заголовок статьи\n\nТекст.\n\n![схема](data:image/png;base64,{img})\n\n## Раздел\n\nЕщё текст.\n\n"
+    "## FAQ\n\n### Первый вопрос?\n\nОтвет один.\n\n### Второй вопрос?\n\nОтвет два.\n\n"
+    "## SEO\n\nTitle: Тайтл статьи\n\nDescription: Описание статьи\n"
+)
+
+
+def test_draft_keeps_whole_article_and_does_not_publish(tmp_path, stub):
+    upload, seen = stub
+    article = tmp_path / "статья.docx"
+    article.write_bytes(b"x")
+    result = run(tmp_path, article, upload, fake_markitdown(tmp_path, DRAFT_DOC.format(img=png())), "--draft")
+    assert result.returncode == 0, result.stderr
+    answer = json.loads(result.stdout)
+    draft = tmp_path / "статья.draft.md"
+    assert answer["draft"] == str(draft) and answer["imageCount"] == 1 and len(seen) == 1
+    assert answer["name"] == "Заголовок статьи" and answer["faqCount"] == 2 and answer["seo"]["title"] == "Тайтл статьи"
+    text = draft.read_text(encoding="utf-8")
+    # черновик — вся статья: заголовок, фото на сайте, FAQ и SEO остаются текстом для правки
+    for part in ("# Заголовок статьи", "![схема](https://example.test/u/1.png)", "## FAQ", "### Первый вопрос?", "## SEO", "Title: Тайтл статьи"):
+        assert part in text, part
+    assert "data:image" not in text
+    assert not (tmp_path / "статья.cloud.md").exists()
+    assert "НЕ публикуй" in answer["next"] and "статья.draft.md" in answer["next"] and "без --draft" in answer["next"]
+    assert "title" in answer["next"]
+
+
+def test_draft_then_publish_reuses_site_photos(tmp_path, stub):
+    upload, seen = stub
+    article = tmp_path / "a.docx"
+    article.write_bytes(b"x")
+    assert run(tmp_path, article, upload, fake_markitdown(tmp_path, DRAFT_DOC.format(img=png())), "--draft").returncode == 0
+    draft = tmp_path / "a.draft.md"
+    # автор правит: подпись под фото и подзаголовок
+    edited = draft.read_text(encoding="utf-8").replace(
+        "![схема](https://example.test/u/1.png)", '![Схема обмена](https://example.test/u/1.png "Схема обмена с 1С")'
+    ).replace("## Раздел", "## Новый раздел")
+    draft.write_text(edited, encoding="utf-8")
+    result = run(tmp_path, draft, upload, None)
+    assert result.returncode == 0, result.stderr
+    answer = json.loads(result.stdout)
+    assert len(seen) == 1  # фото повторно не загружаются
+    text = (tmp_path / "a.draft.cloud.md").read_text(encoding="utf-8")
+    assert '![Схема обмена](https://example.test/u/1.png "Схема обмена с 1С")' in text
+    assert "## Новый раздел" in text and "## FAQ" not in text and "# Заголовок статьи" not in text
+    assert answer["name"] == "Заголовок статьи" and len(answer["faq"]) == 2 and answer["seo"]["description"] == "Описание статьи"
+    assert answer["imageCount"] == 1
+
+
+def test_draft_from_markdown_with_local_photo(tmp_path, stub):
+    upload, seen = stub
+    (tmp_path / "photo.png").write_bytes(base64.b64decode(png()))
+    article = tmp_path / "note.md"
+    article.write_text("# Заметка\n\n![](photo.png)\n", encoding="utf-8")
+    result = run(tmp_path, article, upload, None, "--draft")
+    assert result.returncode == 0, result.stderr
+    assert "](https://example.test/u/1.png)" in (tmp_path / "note.draft.md").read_text(encoding="utf-8")
+    assert article.read_text(encoding="utf-8") == "# Заметка\n\n![](photo.png)\n"  # оригинал не тронут

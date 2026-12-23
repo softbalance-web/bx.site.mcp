@@ -16,6 +16,7 @@ from installer.keys import env_name, key_suggestion, normalize_url
 
 SOURCE = Path(__file__).resolve().parent.parent
 YES = {"д", "да", "y", "yes"}
+TOKEN_ENV = "BX_SITE_MCP_TOKEN"
 KEY_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 
 
@@ -54,13 +55,38 @@ class Installer:
                 self.warn(str(error))
         return sites
 
+    def read_token(self) -> str | None:
+        """Токен: переменная BX_SITE_MCP_TOKEN, скрытый ввод; не принят — видимый ввод (в нём вставка работает в любой консоли)."""
+        preset = os.environ.get(TOKEN_ENV, "")
+        if preset.strip():
+            token, problem = probe_module.clean_token(preset)
+            if not problem:
+                self.out(f"Токен взят из переменной {TOKEN_ENV}.")
+                return token
+            self.out(f"! Переменная {TOKEN_ENV}: {problem}")
+        token, problem = probe_module.clean_token(
+            self.ask_secret("Токен из админки сайта («СБ: Remote AI» → «Токены», ввод не виден): "))
+        if not problem:
+            return token
+        self.out(f"! {problem}")
+        if not self.confirm("Ввести токен ещё раз видимым текстом (он будет на экране, вставка — Ctrl+V или правой кнопкой)?", True):
+            return None
+        token, problem = probe_module.clean_token(self.ask("Токен: "))
+        if problem:
+            self.out(f"! {problem}")
+            self.out(f"Можно задать токен переменной окружения {TOKEN_ENV} и запустить установщик снова.")
+            return None
+        return token
+
     def add(self) -> None:
         try:
             url = normalize_url(self.ask("Адрес сайта (например https://example.ru): "))
         except ValueError as error:
             self.out(f"! {error}: адрес должен начинаться с https://")
             return
-        token = self.ask_secret("Токен из админки сайта («СБ: Remote AI» → «Токены», ввод не виден): ").strip()
+        token = self.read_token()
+        if token is None:
+            return
         self.out("Проверяю токен на сайте…")
         try:
             info = self.probe(url, token)

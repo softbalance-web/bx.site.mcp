@@ -195,3 +195,33 @@ def test_markitdown_checked_every_run(env):
     calls = []
     run(env, ["sbarenda.ru", "", "", "н"], deps_calls=calls)
     assert calls == [1]
+
+
+def test_add_token_visible_fallback(env, monkeypatch):
+    monkeypatch.delenv("BX_SITE_MCP_TOKEN", raising=False)
+    code, out, store = run(env, ["sbarenda.ru", "", " " + TOKEN + "\n", "", "", "н"], secret="\x16")
+    assert code == 0
+    assert "Ctrl+V" in out
+    assert store.values == {"SB_RA_TOKEN_SBARENDA": TOKEN}
+    assert TOKEN not in out
+
+
+def test_add_token_visible_fallback_declined(env, monkeypatch):
+    monkeypatch.delenv("BX_SITE_MCP_TOKEN", raising=False)
+    code, out, store = run(env, ["sbarenda.ru", "н", "н"], secret="")
+    assert store.values == {}
+    assert "не введён" in out
+
+
+def test_add_token_from_env(env, monkeypatch):
+    monkeypatch.setenv("BX_SITE_MCP_TOKEN", TOKEN)
+
+    def no_secret(prompt=""):
+        raise AssertionError("скрытый ввод не нужен")
+
+    lines = []
+    store = Store()
+    code = main(home=env, ask=Script("sbarenda.ru", "", "", "н"), ask_secret=no_secret, out=lines.append,
+                probe=ok_probe, store=store, clients=[cursor, codex], windows=True, ensure_deps=lambda: True)
+    assert code == 0 and store.values == {"SB_RA_TOKEN_SBARENDA": TOKEN}
+    assert "BX_SITE_MCP_TOKEN" in "\n".join(lines)

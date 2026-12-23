@@ -102,10 +102,18 @@ def token_problem(token: str) -> str:
             "Ожидается одна строка из 64 символов 0–9 и a–f. Скопируйте его из админки сайта заново.")
 
 
-def probe(mcp_url: str, token: str, post=_http_post, sleep=time.sleep) -> SiteInfo:
+def clean_token(token: str) -> tuple[str, str]:
+    """Токен без невидимых символов и пробелов по краям и текст ошибки (пусто — токен годится)."""
     token = token.translate(INVISIBLE).strip()
     if token == "" or not TOKEN_RE.fullmatch(token):
-        raise ProbeError(token_problem(token))
+        return token, token_problem(token)
+    return token, ""
+
+
+def probe(mcp_url: str, token: str, post=_http_post, sleep=time.sleep) -> SiteInfo:
+    token, problem = clean_token(token)
+    if problem:
+        raise ProbeError(problem)
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",

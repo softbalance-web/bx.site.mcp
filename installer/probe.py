@@ -73,10 +73,39 @@ def _version(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
 
 
+# невидимые символы, которые браузер или мессенджер подмешивают при копировании
+INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad"))
+PASTE_HINT = "Вставьте токен правой кнопкой мыши (или откройте Windows Terminal) и нажмите Enter."
+
+
+def token_problem(token: str) -> str:
+    """Что не так с введённым токеном — без самого токена: длина и виды лишних символов."""
+    if token == "":
+        return "Токен не введён (пустая строка): вставка не дошла до окна. " + PASTE_HINT
+    if "\x16" in token:
+        return "Вместо токена пришло нажатие Ctrl+V: в этом окне так не вставляется. " + PASTE_HINT
+    found = []
+    for char in token:
+        if char in " \t\u00a0":
+            kind = "пробел"
+        elif char in "\r\n":
+            kind = "перевод строки"
+        elif "\u0400" <= char <= "\u04ff":
+            kind = "кириллица"
+        elif TOKEN_RE.fullmatch(char):
+            continue
+        else:
+            kind = f"символ U+{ord(char):04X}"
+        if kind not in found:
+            found.append(kind)
+    return (f"Токен не принят: {len(token)} симв., лишнее — {', '.join(found)}. "
+            "Ожидается одна строка из 64 символов 0–9 и a–f. Скопируйте его из админки сайта заново.")
+
+
 def probe(mcp_url: str, token: str, post=_http_post, sleep=time.sleep) -> SiteInfo:
-    token = token.strip()
+    token = token.translate(INVISIBLE).strip()
     if token == "" or not TOKEN_RE.fullmatch(token):
-        raise ProbeError("Токен пустой или содержит пробелы, перевод строки или кириллицу. Скопируйте его из админки сайта заново одной строкой.")
+        raise ProbeError(token_problem(token))
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",

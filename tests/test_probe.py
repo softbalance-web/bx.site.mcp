@@ -137,3 +137,24 @@ def test_http_exception_is_probe_error():
 def test_scalar_iblocks_payload():
     call = rpc({"content": [{"type": "text", "text": "Сайт: x (тестовый)"}, {"type": "text", "text": "5"}]})
     assert probe(URL, "tok", post=Fake(INIT, call), sleep=lambda s: None).iblocks == []
+
+
+def test_token_problem_names_ctrl_v_and_empty():
+    for value, part in (("", "не введён"), ("\x16", "Ctrl+V"), ("ab\x16", "Ctrl+V")):
+        with pytest.raises(ProbeError) as error:
+            probe(URL, value, post=Fake(), sleep=lambda s: None)
+        assert part in str(error.value)
+
+
+def test_token_problem_lists_kinds_without_echo():
+    with pytest.raises(ProbeError) as error:
+        probe(URL, "abcж d\x07", post=Fake(), sleep=lambda s: None)
+    text = str(error.value)
+    assert "7 симв." in text and "кириллица" in text and "пробел" in text and "U+0007" in text
+    assert "abc" not in text
+
+
+def test_token_invisible_chars_dropped():
+    post = Fake(INIT, CALL)
+    probe(URL, "\ufeffab\u200bc", post=post, sleep=lambda s: None)
+    assert post.calls[0][1]["X-Remote-Ai-Token"] == "abc"

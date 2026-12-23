@@ -1,6 +1,6 @@
 [project]
 name = "bx-site-mcp"
-version = "2.2.0"
+version = "2.2.1"
 description = "Публикация статей и подключение сайтов с модулем softbalance.remote.ai к Cursor, Codex и Claude Code"
 requires-python = ">=3.11"
 dependencies = [
